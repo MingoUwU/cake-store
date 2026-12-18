@@ -1,0 +1,148 @@
+@import "tailwindcss";
+
+@theme {
+  --font-serif: "Cormorant Garamond", "Playfair Display", Georgia, serif;
+  --font-display: "Playfair Display", "Cormorant Garamond", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+
+  --color-midnight: #060811;
+  --color-obsidian: #0B0D17;
+  --color-crimson: #9E1B32;
+  --color-crimson-deep: #6E0F20;
+  --color-champagne: #C8A464;
+  --color-champagne-light: #E6CFA3;
+  --color-ivory: #F7F3EC;
+  --color-alabaster: #EFE8DD;
+  --color-linen: #E8DFD1;
+  --color-ink: #141214;
+  --color-ink-muted: #58514D;
+}
+
+@layer base {
+  html {
+    background-color: #060811;
+    color: #F7F3EC;
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    overflow-x: clip;
+  }
+
+  body {
+    overflow-x: clip;
+    background-color: #060811;
+  }
+
+  ::selection {
+    background-color: #9E1B32;
+    color: #F7F3EC;
+  }
+}
+
+/* Editorial subtle film grain overlay */
+.atelier-grain {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 0);
+  background-size: 24px 24px;
+}
+
+/* Animated luxury hairline underline */
+.nav-link-line {
+  position: relative;
+}
+.nav-link-line::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -4px;
+  width: 100%;
+  height: 1px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: right center;
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.nav-link-line:hover::after,
+.nav-link-line[data-active="true"]::after {
+  transform: scaleX(1);
+  transform-origin: left center;
+}
+
+/* Editorial clip-mask typography reveal helpers */
+.mask-line {
+  overflow: hidden;
+  display: block;
+}
+
+/* Custom sleek scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #060811;
+}
+::-webkit-scrollbar-thumb {
+  background: #2b262d;
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #9E1B32;
+}
+
+/* Hide scrollbars on horizontal editorial strips */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Luxury shimmer button sheen */
+.btn-sheen {
+  position: relative;
+  overflow: hidden;
+}
+.btn-sheen::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    115deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.22) 50%,
+    transparent 80%
+  );
+  transform: translateX(-120%);
+  transition: transform 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.btn-sheen:hover::before {
+  transform: translateX(120%);
+}
+
+/* Subtle floating keyframe for CSS fallback / reduced motion friendly glow */
+@keyframes slowPulse {
+  0%, 100% {
+    opacity: 0.45;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.75;
+    transform: scale(1.06);
+  }
+}
+
+.animate-slow-pulse {
+  animation: slowPulse 7s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .animate-slow-pulse {
+    animation: none;
+  }
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
