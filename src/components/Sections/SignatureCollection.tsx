@@ -1,8 +1,11 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import gsap from 'gsap';
 import { ArrowUpRight, Plus } from 'lucide-react';
 import { SIGNATURE_CAKES, formatVND, type CakeProduct } from '../../data/cakes';
 import { useAtelier } from '../../context/AtelierContext';
+import { useSmoothScroll } from '../../context/SmoothScrollContext';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
+import { useScrollChoreography } from '../../hooks/useScrollChoreography';
 
 const CATEGORIES = [
   'Tất Cả',
@@ -62,6 +65,7 @@ function EditorialCakeCard({
     >
       <div
         onClick={() => openCakeDetail(cake)}
+        data-scroll-image
         className={`relative w-full overflow-hidden bg-[#DDD3C4] shadow-[0_24px_60px_rgba(20,18,20,0.09)] cursor-pointer ${aspectClass}`}
       >
         <img
@@ -125,7 +129,7 @@ function EditorialCakeCard({
 
       <div className="mt-4 flex items-start justify-between gap-4 border-b border-[#141214]/12 pb-4">
         <div>
-          <h3 className="font-[var(--font-serif)] text-2xl font-medium text-[#141214] transition-colors group-hover:text-[#9E1B32] sm:text-[26px]">
+          <h3 className="font-serif text-2xl font-medium text-[#141214] transition-colors group-hover:text-[#9E1B32] sm:text-[26px]">
             <button
               type="button"
               onClick={() => openCakeDetail(cake)}
@@ -141,7 +145,7 @@ function EditorialCakeCard({
           <span className="block text-[9px] tracking-[0.18em] text-[#58514D] uppercase">
             Giá từ
           </span>
-          <span className="font-[var(--font-serif)] text-2xl font-semibold text-[#141214]">
+          <span className="font-serif text-2xl font-semibold text-[#141214]">
             {formatVND(cake.startingPrice)}
           </span>
         </div>
@@ -162,6 +166,11 @@ function EditorialCakeCard({
 }
 
 export function SignatureCollection() {
+  const sectionRef = useRef<HTMLElement>(null);
+  const gridRef = useRef<HTMLDivElement>(null);
+  const didMountRef = useRef(false);
+  const reducedMotion = useReducedMotion();
+  const { refreshScrollTriggers } = useSmoothScroll();
   const [activeCategory, setActiveCategory] = useState<(typeof CATEGORIES)[number]>('Tất Cả');
 
   const filtered = useMemo(() => {
@@ -169,31 +178,68 @@ export function SignatureCollection() {
     return SIGNATURE_CAKES.filter((c) => c.category === activeCategory);
   }, [activeCategory]);
 
+  useScrollChoreography(sectionRef);
+
+  useEffect(() => {
+    if (!didMountRef.current) {
+      didMountRef.current = true;
+      return;
+    }
+    refreshScrollTriggers();
+    if (reducedMotion || !gridRef.current) return;
+    const items = gridRef.current.querySelectorAll<HTMLElement>('[data-scroll-stagger-item]');
+    if (items.length === 0) return;
+    const tween = gsap.fromTo(
+      items,
+      { y: 28, opacity: 0 },
+      {
+        y: 0,
+        opacity: 1,
+        duration: 0.65,
+        stagger: 0.06,
+        ease: 'power3.out',
+        clearProps: 'transform',
+      }
+    );
+    return () => {
+      tween.kill();
+    };
+  }, [activeCategory, reducedMotion, refreshScrollTriggers]);
+
   return (
     <section
       id="collection"
+      ref={sectionRef}
+      data-scroll-section
       className="relative bg-[#EFE8DD] py-24 text-[#141214] md:py-32 lg:py-36"
     >
       <div className="mx-auto max-w-[1440px] px-6 md:px-10 lg:px-14">
         <div className="flex flex-col justify-between gap-8 border-b border-[#141214]/15 pb-10 lg:flex-row lg:items-end">
           <div>
-            <div className="flex items-center gap-4">
-              <span className="h-[1px] w-10 bg-[#9E1B32]" />
+            <div data-scroll-text className="flex items-center gap-4">
+              <span data-scroll-rule className="h-[1px] w-10 bg-[#9E1B32]" />
               <span className="text-[10px] font-semibold tracking-[0.26em] text-[#9E1B32] uppercase">
                 Bộ Sưu Tập Bánh Kem & Mousse · Ảnh Thật Tại Tiệm
               </span>
             </div>
-            <h2 className="mt-5 font-[var(--font-serif)] text-[clamp(2.4rem,4.8vw,4.3rem)] leading-[1] font-normal tracking-[-0.01em] uppercase">
-              BÁNH KEM <span className="italic text-[#8C162A]">NGHỆ THUẬT</span>
+            <h2
+              data-scroll-headline
+              className="mt-5 font-serif text-[clamp(2.4rem,4.8vw,4.3rem)] leading-[1] font-normal tracking-[-0.01em] uppercase"
+            >
+              <span className="mask-line">
+                <span data-scroll-line className="inline-block">
+                  BÁNH KEM <span className="italic text-[#8C162A]">NGHỆ THUẬT</span>
+                </span>
+              </span>
             </h2>
           </div>
 
-          <p className="max-w-md text-sm leading-relaxed text-[#58514D]">
+          <p data-scroll-text data-scroll-delay="0.1" className="max-w-md text-sm leading-relaxed text-[#58514D]">
             Tất cả mẫu bánh sinh nhật, tiramisu, mousse trái cây tươi và bánh tạo hình thôi nôi đều được làm mới theo đơn mỗi ngày ngay tại bếp Tiệm Bánh CACAO.
           </p>
         </div>
 
-        <div className="mt-8 flex flex-wrap items-center gap-2.5">
+        <div data-scroll-text className="mt-8 flex flex-wrap items-center gap-2.5">
           {CATEGORIES.map((category) => {
             const active = category === activeCategory;
             return (
@@ -214,54 +260,70 @@ export function SignatureCollection() {
         </div>
 
         {/* Bố cục Editorial bất đối xứng cho chế độ Tất Cả */}
+        <div ref={gridRef}>
         {activeCategory === 'Tất Cả' ? (
           <div className="mt-14 space-y-16 lg:space-y-24">
             {/* Hàng 1: 7 cột Nổi bật (Tiramisu Ruy Băng Đỏ) + 4 cột lệch tầng (Hoa Hồng Pastel) */}
-            <div className="grid gap-10 lg:grid-cols-12 lg:items-start">
-              <div className="lg:col-span-7">
+            <div data-scroll-stagger-group className="grid gap-10 lg:grid-cols-12 lg:items-start">
+              <div data-scroll-stagger-item className="lg:col-span-7">
                 <EditorialCakeCard cake={filtered[0]} layoutVariant="hero" />
               </div>
-              <div className="lg:col-span-4 lg:col-start-9 lg:mt-16">
-                <EditorialCakeCard cake={filtered[1]} layoutVariant="tall" />
+              <div data-scroll-stagger-item className="lg:col-span-4 lg:col-start-9 lg:mt-16">
+                <div data-scroll-parallax="fg" className="will-change-transform">
+                  <EditorialCakeCard cake={filtered[1]} layoutVariant="tall" />
+                </div>
               </div>
             </div>
 
             {/* Hàng 2: 4 cột Matcha Trái Cây + 7 cột Thôi Nôi 2 Tầng */}
-            <div className="grid gap-10 lg:grid-cols-12 lg:items-center">
-              <div className="lg:col-span-4">
-                <EditorialCakeCard cake={filtered[2]} layoutVariant="tall" />
+            <div data-scroll-stagger-group className="grid gap-10 lg:grid-cols-12 lg:items-center">
+              <div data-scroll-stagger-item className="lg:col-span-4">
+                <div data-scroll-parallax="slow" className="will-change-transform">
+                  <EditorialCakeCard cake={filtered[2]} layoutVariant="tall" />
+                </div>
               </div>
-              <div className="lg:col-span-7 lg:col-start-6">
+              <div data-scroll-stagger-item className="lg:col-span-7 lg:col-start-6">
                 <EditorialCakeCard cake={filtered[4]} layoutVariant="wide" />
               </div>
             </div>
 
             {/* Hàng 3: 3 mẫu Mousse Xoài, Set Mini Box 6 Vị, Mousse Chanh Dây */}
-            <div className="grid gap-10 md:grid-cols-3">
-              <EditorialCakeCard cake={filtered[3]} layoutVariant="standard" />
-              <div className="md:mt-10">
-                <EditorialCakeCard cake={filtered[6]} layoutVariant="standard" />
+            <div data-scroll-stagger-group className="grid gap-10 md:grid-cols-3">
+              <div data-scroll-stagger-item>
+                <EditorialCakeCard cake={filtered[3]} layoutVariant="standard" />
               </div>
-              <EditorialCakeCard cake={filtered[5]} layoutVariant="standard" />
+              <div data-scroll-stagger-item className="md:mt-10">
+                <div data-scroll-parallax="fg" className="will-change-transform">
+                  <EditorialCakeCard cake={filtered[6]} layoutVariant="standard" />
+                </div>
+              </div>
+              <div data-scroll-stagger-item>
+                <EditorialCakeCard cake={filtered[5]} layoutVariant="standard" />
+              </div>
             </div>
 
             {/* Hàng 4: Cặp đôi Tiramisu Oreo & Mousse Cam Sấy */}
-            <div className="grid gap-10 lg:grid-cols-12 lg:items-start">
-              <div className="lg:col-span-5 lg:col-start-2">
+            <div data-scroll-stagger-group className="grid gap-10 lg:grid-cols-12 lg:items-start">
+              <div data-scroll-stagger-item className="lg:col-span-5 lg:col-start-2">
                 <EditorialCakeCard cake={filtered[7]} layoutVariant="standard" />
               </div>
-              <div className="lg:col-span-5 lg:col-start-8 lg:mt-12">
-                <EditorialCakeCard cake={filtered[8]} layoutVariant="standard" />
+              <div data-scroll-stagger-item className="lg:col-span-5 lg:col-start-8 lg:mt-12">
+                <div data-scroll-parallax="slow" className="will-change-transform">
+                  <EditorialCakeCard cake={filtered[8]} layoutVariant="standard" />
+                </div>
               </div>
             </div>
           </div>
         ) : (
-          <div className="mt-14 grid gap-10 md:grid-cols-2 lg:grid-cols-3">
+          <div data-scroll-stagger-group className="mt-14 grid gap-10 md:grid-cols-2 lg:grid-cols-3">
             {filtered.map((cake) => (
-              <EditorialCakeCard key={cake.id} cake={cake} layoutVariant="standard" />
+              <div key={cake.id} data-scroll-stagger-item>
+                <EditorialCakeCard cake={cake} layoutVariant="standard" />
+              </div>
             ))}
           </div>
         )}
+        </div>
       </div>
     </section>
   );

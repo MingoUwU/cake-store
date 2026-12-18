@@ -18,6 +18,7 @@ import { RealisticCake3D, CakeStudioLighting } from '../Three/RealisticCake3D';
 import { WebGLErrorBoundary } from '../Three/WebGLErrorBoundary';
 import { useAtelier } from '../../context/AtelierContext';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
+import { useScrollChoreography } from '../../hooks/useScrollChoreography';
 
 interface CameraPreset {
   id: string;
@@ -106,8 +107,10 @@ function SmoothCameraRig({
 }
 
 export function Interactive3DShowcase() {
+  const sectionRef = useRef<HTMLElement>(null);
   const { addToCart, setCartOpen, openCustomizer, setCursorLabel } = useAtelier();
   const reducedMotion = useReducedMotion();
+  useScrollChoreography(sectionRef);
 
   const [variantIdx, setVariantIdx] = useState(0);
   const [presetIdx, setPresetIdx] = useState(0);
@@ -153,25 +156,37 @@ export function Interactive3DShowcase() {
   return (
     <section
       id="showcase-3d"
+      ref={sectionRef}
+      data-scroll-section
       className="relative overflow-hidden bg-[#070911] py-24 text-[#F7F3EC] md:py-32"
     >
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_55%_48%,rgba(200,164,100,0.12)_0%,rgba(158,27,50,0.08)_38%,transparent_70%)]" />
+      <div
+        data-scroll-parallax="bg"
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_55%_48%,rgba(200,164,100,0.12)_0%,rgba(158,27,50,0.08)_38%,transparent_70%)] will-change-transform"
+      />
 
       <div className="relative mx-auto max-w-[1440px] px-6 md:px-10 lg:px-14">
         <div className="grid gap-8 lg:grid-cols-12 lg:items-end">
           <div className="lg:col-span-7">
-            <div className="flex items-center gap-4">
-              <span className="h-[1px] w-10 bg-[#C8A464]" />
+            <div data-scroll-text className="flex items-center gap-4">
+              <span data-scroll-rule className="h-[1px] w-10 bg-[#C8A464]" />
               <span className="text-[10px] font-medium tracking-[0.26em] text-[#E6CFA3] uppercase">
                 Trình Diễn Bánh 3D Tương Tác
               </span>
             </div>
-            <h2 className="mt-5 font-[var(--font-serif)] text-[clamp(2.35rem,4.8vw,4.3rem)] leading-[1] font-normal uppercase">
-              CHIÊM NGƯỠNG TỪNG <span className="italic text-[#E6CFA3]">CHI TIẾT</span> 360°
+            <h2
+              data-scroll-headline
+              className="mt-5 font-serif text-[clamp(2.35rem,4.8vw,4.3rem)] leading-[1] font-normal uppercase"
+            >
+              <span className="mask-line">
+                <span data-scroll-line className="inline-block">
+                  CHIÊM NGƯỠNG TỪNG <span className="italic text-[#E6CFA3]">CHI TIẾT</span> 360°
+                </span>
+              </span>
             </h2>
           </div>
 
-          <div className="lg:col-span-5 lg:text-right">
+          <div data-scroll-text data-scroll-delay="0.1" className="lg:col-span-5 lg:text-right">
             <p className="text-sm leading-relaxed text-white/65">
               Kéo chuột để xoay tròn chiếc bánh, phóng to quan sát từng lớp kem tươi, vương miện trái cây và sốt chảy, hoặc chuyển đổi giữa 4 phiên bản màu vị đặc trưng.
             </p>
@@ -181,11 +196,11 @@ export function Interactive3DShowcase() {
         <div className="mt-12 grid gap-8 lg:grid-cols-12 lg:items-stretch">
           {/* Cột Trái: Thông tin & 4 Phiên Bản */}
           <div className="flex flex-col justify-between gap-6 lg:col-span-4">
-            <div className="border border-white/10 bg-white/[0.025] p-6 backdrop-blur-sm">
+            <div data-scroll-text className="border border-white/10 bg-white/[0.025] p-6 backdrop-blur-sm">
               <span className="text-[10px] tracking-[0.22em] text-[#C8A464] uppercase">
                 {activeVariant.edition}
               </span>
-              <h3 className="mt-2 font-[var(--font-serif)] text-3xl font-normal text-[#F7F3EC]">
+              <h3 className="mt-2 font-serif text-3xl font-normal text-[#F7F3EC]">
                 {activeVariant.name}
               </h3>
               <p className="mt-3 text-xs leading-relaxed text-white/70">
@@ -208,7 +223,7 @@ export function Interactive3DShowcase() {
                   <span className="block text-[9px] tracking-[0.18em] text-white/50 uppercase">
                     Giá Tham Khảo
                   </span>
-                  <span className="font-[var(--font-serif)] text-3xl text-[#E6CFA3]">
+                  <span className="font-serif text-3xl text-[#E6CFA3]">
                     {formatVND(activeVariant.price)}
                   </span>
                 </div>
@@ -237,13 +252,14 @@ export function Interactive3DShowcase() {
               <p className="mb-3 text-[10px] tracking-[0.22em] text-white/50 uppercase">
                 Chuyển Đổi Phiên Bản Bánh
               </p>
-              <div className="grid grid-cols-2 gap-2.5">
+              <div data-scroll-stagger-group className="grid grid-cols-2 gap-2.5">
                 {SHOWCASE_3D_VARIANTS.map((variant, idx) => {
                   const active = idx === variantIdx;
                   return (
                     <button
                       key={variant.id}
                       type="button"
+                      data-scroll-stagger-item
                       onClick={() => setVariantIdx(idx)}
                       className={`group border p-3.5 text-left transition-all duration-300 cursor-pointer ${
                         active
@@ -260,7 +276,7 @@ export function Interactive3DShowcase() {
                           0{idx + 1}
                         </span>
                       </div>
-                      <span className="mt-2.5 block font-[var(--font-serif)] text-base leading-tight text-[#F7F3EC]">
+                      <span className="mt-2.5 block font-serif text-base leading-tight text-[#F7F3EC]">
                         {variant.name}
                       </span>
                       <span className="mt-0.5 block text-[10px] text-[#E6CFA3]/85">
@@ -274,9 +290,12 @@ export function Interactive3DShowcase() {
           </div>
 
           {/* Cột Phải: Sân Khấu 3D Thực Tế */}
-          <div className="relative flex flex-col border border-white/12 bg-gradient-to-b from-[#0E111E] via-[#090B15] to-[#060811] lg:col-span-8">
+          <div data-scroll-text className="relative flex flex-col border border-white/12 bg-gradient-to-b from-[#0E111E] via-[#090B15] to-[#060811] lg:col-span-8">
             <div className="pointer-events-none absolute inset-x-0 top-10 flex justify-center overflow-hidden select-none">
-              <span className="font-[var(--font-serif)] text-[clamp(2.8rem,8.5vw,7rem)] leading-none font-normal tracking-[0.1em] text-white/[0.035] uppercase whitespace-nowrap">
+              <span
+                data-scroll-drift="8"
+                className="font-serif text-[clamp(2.8rem,8.5vw,7rem)] leading-none font-normal tracking-[0.1em] text-white/[0.035] uppercase whitespace-nowrap will-change-transform"
+              >
                 TIỆM BÁNH CACAO
               </span>
             </div>
@@ -307,6 +326,7 @@ export function Interactive3DShowcase() {
             </div>
 
             <div
+              data-lenis-prevent={wheelZoomEnabled ? '' : undefined}
               onMouseEnter={() => setCursorLabel('XOAY 360°')}
               onMouseLeave={() => setCursorLabel(null)}
               className="relative h-[440px] w-full cursor-grab active:cursor-grabbing sm:h-[520px] lg:h-[560px]"

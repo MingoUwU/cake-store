@@ -1,7 +1,11 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import gsap from 'gsap';
 import { Flame, Eye, ShoppingBag, Star, Sparkles } from 'lucide-react';
 import { ARTISAN_BAKERY_ITEMS, formatVND, type BakeryCategory } from '../../data/cakes';
 import { useAtelier } from '../../context/AtelierContext';
+import { useSmoothScroll } from '../../context/SmoothScrollContext';
+import { useReducedMotion } from '../../hooks/useReducedMotion';
+import { useScrollChoreography } from '../../hooks/useScrollChoreography';
 
 const BAKERY_TABS: ('Tất Cả' | BakeryCategory)[] = [
   'Tất Cả',
@@ -11,7 +15,12 @@ const BAKERY_TABS: ('Tất Cả' | BakeryCategory)[] = [
 ];
 
 export function ArtisanBakerySection() {
+  const sectionRef = useRef<HTMLElement>(null);
+  const gridRef = useRef<HTMLDivElement>(null);
+  const didMountRef = useRef(false);
+  const reducedMotion = useReducedMotion();
   const { openCakeDetail, addToCart, setCursorLabel } = useAtelier();
+  const { refreshScrollTriggers } = useSmoothScroll();
   const [activeTab, setActiveTab] = useState<'Tất Cả' | BakeryCategory>('Tất Cả');
 
   const items = useMemo(() => {
@@ -19,9 +28,39 @@ export function ArtisanBakerySection() {
     return ARTISAN_BAKERY_ITEMS.filter((item) => item.category === activeTab);
   }, [activeTab]);
 
+  useScrollChoreography(sectionRef);
+
+  useEffect(() => {
+    if (!didMountRef.current) {
+      didMountRef.current = true;
+      return;
+    }
+    refreshScrollTriggers();
+    if (reducedMotion || !gridRef.current) return;
+    const cards = gridRef.current.querySelectorAll<HTMLElement>('[data-scroll-stagger-item]');
+    if (cards.length === 0) return;
+    const tween = gsap.fromTo(
+      cards,
+      { y: 24, opacity: 0 },
+      {
+        y: 0,
+        opacity: 1,
+        duration: 0.6,
+        stagger: 0.055,
+        ease: 'power3.out',
+        clearProps: 'transform',
+      }
+    );
+    return () => {
+      tween.kill();
+    };
+  }, [activeTab, reducedMotion, refreshScrollTriggers]);
+
   return (
     <section
       id="bakery"
+      ref={sectionRef}
+      data-scroll-section
       className="relative overflow-hidden bg-[#F7F1E7] py-24 text-[#141214] md:py-32 lg:py-36"
     >
       <div className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-[#141214]/15 to-transparent" />
@@ -30,19 +69,26 @@ export function ArtisanBakerySection() {
         {/* Header */}
         <div className="grid gap-8 border-b border-[#141214]/15 pb-10 lg:grid-cols-12 lg:items-end">
           <div className="lg:col-span-7">
-            <div className="flex items-center gap-4">
-              <span className="h-[1px] w-10 bg-[#9E1B32]" />
+            <div data-scroll-text className="flex items-center gap-4">
+              <span data-scroll-rule className="h-[1px] w-10 bg-[#9E1B32]" />
               <span className="inline-flex items-center gap-2 text-[10px] font-semibold tracking-[0.26em] text-[#9E1B32] uppercase">
                 <Flame className="h-3.5 w-3.5" />
                 Hơn Cả Bánh Kem · Ra Lò Nóng Hổi Mỗi Sáng
               </span>
             </div>
-            <h2 className="mt-5 font-[var(--font-serif)] text-[clamp(2.4rem,4.8vw,4.3rem)] leading-[0.98] font-normal uppercase">
-              TIỆM NƯỚNG <span className="italic text-[#8C162A]">MỖI NGÀY</span>
+            <h2
+              data-scroll-headline
+              className="mt-5 font-serif text-[clamp(2.4rem,4.8vw,4.3rem)] leading-[0.98] font-normal uppercase"
+            >
+              <span className="mask-line">
+                <span data-scroll-line className="inline-block">
+                  TIỆM NƯỚNG <span className="italic text-[#8C162A]">MỖI NGÀY</span>
+                </span>
+              </span>
             </h2>
           </div>
 
-          <div className="lg:col-span-5">
+          <div data-scroll-text data-scroll-delay="0.1" className="lg:col-span-5">
             <p className="text-sm leading-relaxed text-[#58514D]">
               Bên cạnh bánh kem nghệ thuật, <strong className="font-semibold text-[#141214]">Tiệm Bánh CACAO</strong> còn phục vụ đa dạng bánh mỳ ngũ cốc hạt, bánh mỳ dừa lá dứa, hoa cúc bơ Pháp, su kem tươi, ốc quế nhân kem, bánh mỳ xúc xích phô mai và pizza handmade không chất bảo quản.
             </p>
@@ -50,7 +96,7 @@ export function ArtisanBakerySection() {
         </div>
 
         {/* Bộ lọc dòng bánh nướng */}
-        <div className="mt-8 flex flex-wrap items-center justify-between gap-4">
+        <div data-scroll-text className="mt-8 flex flex-wrap items-center justify-between gap-4">
           <div className="flex flex-wrap gap-2.5">
             {BAKERY_TABS.map((tab) => {
               const active = tab === activeTab;
@@ -78,10 +124,11 @@ export function ArtisanBakerySection() {
         </div>
 
         {/* Lưới trưng bày tinh tế có điểm nhấn editorial */}
-        <div className="mt-12 grid gap-8 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <div ref={gridRef} data-scroll-stagger-group className="mt-12 grid gap-8 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {items.map((item, idx) => (
             <article
               key={item.id}
+              data-scroll-stagger-item
               onMouseEnter={() => setCursorLabel('XEM MÓN')}
               onMouseLeave={() => setCursorLabel(null)}
               className={`group flex flex-col border border-[#141214]/10 bg-[#FCF9F3] transition-all duration-400 hover:-translate-y-1 hover:border-[#9E1B32]/35 hover:shadow-[0_22px_50px_rgba(20,18,20,0.09)] ${
@@ -90,6 +137,7 @@ export function ArtisanBakerySection() {
             >
               <div
                 onClick={() => openCakeDetail(item)}
+                data-scroll-image
                 className={`relative overflow-hidden bg-[#E5DDD0] cursor-pointer ${
                   idx === 0 && activeTab === 'Tất Cả'
                     ? 'aspect-[4/3] sm:aspect-[16/10]'
@@ -125,7 +173,7 @@ export function ArtisanBakerySection() {
               <div className="flex flex-1 flex-col justify-between p-5">
                 <div>
                   <div className="flex items-start justify-between gap-3">
-                    <h3 className="font-[var(--font-serif)] text-xl leading-snug font-semibold text-[#141214] transition-colors group-hover:text-[#9E1B32] sm:text-2xl">
+                    <h3 className="font-serif text-xl leading-snug font-semibold text-[#141214] transition-colors group-hover:text-[#9E1B32] sm:text-2xl">
                       <button
                         type="button"
                         onClick={() => openCakeDetail(item)}
@@ -134,7 +182,7 @@ export function ArtisanBakerySection() {
                         {item.name}
                       </button>
                     </h3>
-                    <span className="shrink-0 font-[var(--font-serif)] text-xl font-semibold text-[#8C162A]">
+                    <span className="shrink-0 font-serif text-xl font-semibold text-[#8C162A]">
                       {formatVND(item.startingPrice)}
                     </span>
                   </div>

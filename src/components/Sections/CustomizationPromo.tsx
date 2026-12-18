@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import * as THREE from 'three';
 import { Sparkles, ArrowUpRight, Layers } from 'lucide-react';
@@ -7,12 +7,16 @@ import { RealisticCake3D, CakeStudioLighting } from '../Three/RealisticCake3D';
 import { WebGLErrorBoundary } from '../Three/WebGLErrorBoundary';
 import { useAtelier } from '../../context/AtelierContext';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
+import { useScrollChoreography } from '../../hooks/useScrollChoreography';
 
 export function CustomizationPromo() {
+  const sectionRef = useRef<HTMLElement>(null);
   const { openCustomizer } = useAtelier();
   const reducedMotion = useReducedMotion();
   const [stageIdx, setStageIdx] = useState(0);
   const [paused, setPaused] = useState(false);
+
+  useScrollChoreography(sectionRef);
 
   useEffect(() => {
     if (reducedMotion || paused) return;
@@ -27,32 +31,48 @@ export function CustomizationPromo() {
   return (
     <section
       id="custom-cake"
+      ref={sectionRef}
+      data-scroll-section
       className="relative overflow-hidden bg-[#140A0E] py-24 text-[#F7F3EC] md:py-32 lg:py-36"
     >
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_72%_48%,rgba(158,27,50,0.28)_0%,rgba(200,164,100,0.08)_38%,transparent_72%)]" />
+      <div
+        data-scroll-parallax="bg"
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_72%_48%,rgba(158,27,50,0.28)_0%,rgba(200,164,100,0.08)_38%,transparent_72%)] will-change-transform"
+      />
       <div className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-[#C8A464]/35 to-transparent" />
 
       <div className="relative mx-auto max-w-[1440px] px-6 md:px-10 lg:px-14">
         <div className="grid gap-12 lg:grid-cols-12 lg:items-center">
           <div className="lg:col-span-6">
-            <div className="flex items-center gap-4">
-              <span className="h-[1px] w-10 bg-[#C8A464]" />
+            <div data-scroll-text className="flex items-center gap-4">
+              <span data-scroll-rule className="h-[1px] w-10 bg-[#C8A464]" />
               <span className="text-[10px] font-medium tracking-[0.26em] text-[#E6CFA3] uppercase">
                 Studio Thiết Kế Bánh 3D Theo Yêu Cầu
               </span>
             </div>
 
-            <h2 className="mt-5 font-[var(--font-serif)] text-[clamp(2.4rem,5vw,4.5rem)] leading-[0.98] font-normal uppercase">
-              Ý TƯỞNG CỦA BẠN.
-              <br />
-              <span className="italic text-[#E6CFA3]">BÀN TAY CHÚNG TÔI.</span>
+            <h2
+              data-scroll-headline
+              className="mt-5 font-serif text-[clamp(2.4rem,5vw,4.5rem)] leading-[0.98] font-normal uppercase"
+            >
+              <span className="mask-line">
+                <span data-scroll-line className="inline-block">
+                  Ý TƯỞNG CỦA BẠN.
+                </span>
+              </span>
+              <span className="mask-line">
+                <span data-scroll-line className="inline-block italic text-[#E6CFA3]">
+                  BÀN TAY CHÚNG TÔI.
+                </span>
+              </span>
             </h2>
 
-            <p className="mt-5 max-w-xl text-sm leading-relaxed text-white/75 sm:text-[15px]">
+            <p data-scroll-text data-scroll-delay="0.1" className="mt-5 max-w-xl text-sm leading-relaxed text-white/75 sm:text-[15px]">
               Tự tay sáng tạo chiếc bánh sinh nhật, thôi nôi hay tiệc cưới mang đậm dấu ấn cá nhân. Tùy chọn số tầng, cốt bánh, vị mứt trái cây, lớp kem phủ, trái cây tươi và vàng lá — xem trước trực quan ngay trên mô hình 3D.
             </p>
 
             <div
+              data-scroll-stagger-group
               className="mt-9 space-y-2.5"
               onMouseEnter={() => setPaused(true)}
               onMouseLeave={() => setPaused(false)}
@@ -63,6 +83,7 @@ export function CustomizationPromo() {
                   <button
                     key={stage.step}
                     type="button"
+                    data-scroll-stagger-item
                     onClick={() => {
                       setStageIdx(idx);
                       setPaused(true);
@@ -82,7 +103,7 @@ export function CustomizationPromo() {
                     </span>
                     <div className="flex-1">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <h3 className="font-[var(--font-serif)] text-xl font-medium text-[#F7F3EC]">
+                        <h3 className="font-serif text-xl font-medium text-[#F7F3EC]">
                           {stage.title}
                         </h3>
                         <span className="text-[9px] tracking-[0.16em] text-[#C8A464] uppercase">
@@ -117,7 +138,8 @@ export function CustomizationPromo() {
           </div>
 
           <div
-            className="relative lg:col-span-6"
+            data-scroll-parallax="slow"
+            className="relative lg:col-span-6 will-change-transform"
             onMouseEnter={() => setPaused(true)}
             onMouseLeave={() => setPaused(false)}
           >
@@ -172,7 +194,7 @@ export function CustomizationPromo() {
                     <p className="text-[9px] tracking-[0.2em] text-[#C8A464] uppercase">
                       Mô Phỏng Trực Tiếp
                     </p>
-                    <p className="mt-1 font-[var(--font-serif)] text-xl text-[#F7F3EC]">
+                    <p className="mt-1 font-serif text-xl text-[#F7F3EC]">
                       {activeStage.cakeState.name}
                     </p>
                   </div>
@@ -180,7 +202,7 @@ export function CustomizationPromo() {
                     <span className="block text-[9px] tracking-[0.18em] text-white/45 uppercase">
                       Giá Ước Tính
                     </span>
-                    <span className="font-[var(--font-serif)] text-2xl text-[#E6CFA3]">
+                    <span className="font-serif text-2xl text-[#E6CFA3]">
                       {formatVND(activeStage.cakeState.price)}
                     </span>
                   </div>

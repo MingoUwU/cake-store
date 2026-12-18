@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { ContactShadows, Environment, Lightformer } from '@react-three/drei';
+import { ContactShadows, Environment, Lightformer, Sparkles } from '@react-three/drei';
 import * as THREE from 'three';
 import type { Cake3DConfig } from '../../data/cakes';
 import {
@@ -693,11 +693,49 @@ export function CakeStudioLighting({
 
       <ContactShadows
         position={[0, -1.75, 0]}
-        opacity={0.58}
-        scale={7.5}
+        opacity={0.62}
+        scale={7.8}
         blur={2.4}
         far={4}
         color="#030408"
+      />
+
+      {/* Bục triển lãm tròn viền vàng đồng & hạt ánh sáng vàng nhẹ */}
+      <group position={[0, -1.78, 0]}>
+        <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+          <circleGeometry args={[2.55, 72]} />
+          <meshPhysicalMaterial
+            color="#0b0e18"
+            roughness={0.22}
+            metalness={0.35}
+            clearcoat={0.75}
+            clearcoatRoughness={0.16}
+          />
+        </mesh>
+        <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 0.008, 0]}>
+          <torusGeometry args={[2.55, 0.014, 12, 96]} />
+          <meshStandardMaterial
+            color="#d8b26e"
+            metalness={0.95}
+            roughness={0.18}
+            emissive="#573d11"
+            emissiveIntensity={0.35}
+          />
+        </mesh>
+        <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 0.004, 0]}>
+          <torusGeometry args={[1.92, 0.008, 8, 96]} />
+          <meshStandardMaterial color="#c8a464" metalness={0.9} roughness={0.25} />
+        </mesh>
+      </group>
+
+      <Sparkles
+        count={34}
+        scale={[4.8, 3.6, 4.8]}
+        position={[0, 0.25, 0]}
+        size={2.1}
+        speed={0.28}
+        opacity={0.55}
+        color="#f2d492"
       />
     </>
   );

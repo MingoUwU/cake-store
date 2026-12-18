@@ -54,7 +54,10 @@ export function CakeDetailModal() {
         onClick={closeCakeDetail}
       />
 
-      <div className="relative grid max-h-[92vh] w-full max-w-5xl overflow-y-auto border border-white/12 bg-[#0B0D16] text-[#F7F3EC] shadow-2xl md:grid-cols-12 md:overflow-hidden">
+      <div
+        data-lenis-prevent
+        className="relative grid max-h-[92vh] w-full max-w-5xl overflow-y-auto border border-white/12 bg-[#0B0D16] text-[#F7F3EC] shadow-2xl md:grid-cols-12 md:overflow-hidden"
+      >
         <button
           type="button"
           onClick={closeCakeDetail}
@@ -92,7 +95,7 @@ export function CakeDetailModal() {
               )}
             </div>
 
-            <h3 className="mt-2 font-[var(--font-serif)] text-3xl font-normal sm:text-4xl">
+            <h3 className="mt-2 font-serif text-3xl font-normal sm:text-4xl">
               {selectedCake.name}
             </h3>
             <p className="mt-1 text-xs tracking-wide text-[#E6CFA3]/85">
@@ -164,7 +167,7 @@ export function CakeDetailModal() {
                       <span className="mt-0.5 block text-[10px] text-white/55">
                         {serving.guests}
                       </span>
-                      <span className="mt-1.5 block font-[var(--font-serif)] text-base text-[#E6CFA3]">
+                      <span className="mt-1.5 block font-serif text-base text-[#E6CFA3]">
                         {formatVND(selectedCake.startingPrice + serving.priceDelta)}
                       </span>
                     </button>
@@ -199,7 +202,7 @@ export function CakeDetailModal() {
               <span className="block text-[10px] tracking-[0.18em] text-white/50 uppercase">
                 Giá Tạm Tính
               </span>
-              <span className="font-[var(--font-serif)] text-3xl text-[#E6CFA3]">
+              <span className="font-serif text-3xl text-[#E6CFA3]">
                 {formatVND(price)}
               </span>
             </div>

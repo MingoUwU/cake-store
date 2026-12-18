@@ -21,50 +21,65 @@ export function Preloader({ onComplete }: PreloaderProps) {
       return;
     }
 
-    const tl = gsap.timeline({
-      onComplete: () => {
-        setVisible(false);
-      },
+    let finished = false;
+    const finishAll = () => {
+      if (finished) return;
+      finished = true;
+      onComplete();
+      setVisible(false);
+    };
+
+    const failsafe = window.setTimeout(finishAll, 3200);
+
+    const ctx = gsap.context(() => {
+      const tl = gsap.timeline({
+        onComplete: () => {
+          finished = true;
+          window.clearTimeout(failsafe);
+          setVisible(false);
+        },
+      });
+
+      tl.fromTo(
+        monogramRef.current,
+        { opacity: 0, scale: 0.9, y: 12 },
+        { opacity: 1, scale: 1, y: 0, duration: 0.55, ease: 'power3.out' }
+      )
+        .fromTo(
+          wordmarkRef.current,
+          { opacity: 0, y: 14, letterSpacing: '0.35em' },
+          { opacity: 1, y: 0, letterSpacing: '0.24em', duration: 0.55, ease: 'power3.out' },
+          '-=0.3'
+        )
+        .fromTo(
+          barRef.current,
+          { scaleX: 0 },
+          { scaleX: 1, duration: 0.65, ease: 'power2.inOut' },
+          '-=0.35'
+        )
+        .to([monogramRef.current, wordmarkRef.current, barRef.current], {
+          opacity: 0,
+          y: -14,
+          duration: 0.35,
+          ease: 'power2.in',
+        })
+        .call(() => {
+          onComplete();
+        })
+        .to(
+          curtainRef.current,
+          {
+            clipPath: 'inset(0% 0% 100% 0%)',
+            duration: 0.78,
+            ease: 'power4.inOut',
+          },
+          '-=0.1'
+        );
     });
 
-    tl.fromTo(
-      monogramRef.current,
-      { opacity: 0, scale: 0.9, y: 12 },
-      { opacity: 1, scale: 1, y: 0, duration: 0.55, ease: 'power3.out' }
-    )
-      .fromTo(
-        wordmarkRef.current,
-        { opacity: 0, y: 14, letterSpacing: '0.35em' },
-        { opacity: 1, y: 0, letterSpacing: '0.24em', duration: 0.55, ease: 'power3.out' },
-        '-=0.3'
-      )
-      .fromTo(
-        barRef.current,
-        { scaleX: 0 },
-        { scaleX: 1, duration: 0.65, ease: 'power2.inOut' },
-        '-=0.35'
-      )
-      .to([monogramRef.current, wordmarkRef.current, barRef.current], {
-        opacity: 0,
-        y: -14,
-        duration: 0.35,
-        ease: 'power2.in',
-      })
-      .call(() => {
-        onComplete();
-      })
-      .to(
-        curtainRef.current,
-        {
-          clipPath: 'inset(0% 0% 100% 0%)',
-          duration: 0.78,
-          ease: 'power4.inOut',
-        },
-        '-=0.1'
-      );
-
     return () => {
-      tl.kill();
+      window.clearTimeout(failsafe);
+      ctx.revert();
     };
   }, [onComplete, reducedMotion]);
 
@@ -99,7 +114,7 @@ export function Preloader({ onComplete }: PreloaderProps) {
 
       <div
         ref={wordmarkRef}
-        className="font-[var(--font-display)] text-base tracking-[0.24em] text-[#E6CFA3] uppercase"
+        className="font-display text-base tracking-[0.24em] text-[#E6CFA3] uppercase"
       >
         TIỆM BÁNH CACAO
       </div>

@@ -23,8 +23,24 @@
     background-color: #060811;
     color: #F7F3EC;
     font-family: var(--font-sans);
-    scroll-behavior: smooth;
     overflow-x: clip;
+  }
+
+  html.lenis,
+  html.lenis body {
+    height: auto;
+  }
+
+  .lenis.lenis-smooth {
+    scroll-behavior: auto !important;
+  }
+
+  .lenis.lenis-smooth [data-lenis-prevent] {
+    overscroll-behavior: contain;
+  }
+
+  .lenis.lenis-stopped {
+    overflow: hidden;
   }
 
   body {
@@ -134,11 +150,31 @@
   animation: slowPulse 7s ease-in-out infinite;
 }
 
+@keyframes spinSlow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-spin-slow {
+  animation: spinSlow 22s linear infinite;
+}
+
+/* Editorial outline watermark text */
+.text-stroke-gold {
+  -webkit-text-stroke: 1px rgba(230, 207, 163, 0.14);
+  color: rgba(230, 207, 163, 0.025);
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
   }
-  .animate-slow-pulse {
+  .animate-slow-pulse,
+  .animate-spin-slow {
     animation: none;
   }
   *, *::before, *::after {

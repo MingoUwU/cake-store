@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
 import { AtelierProvider } from './context/AtelierContext';
+import { SmoothScrollProvider } from './context/SmoothScrollContext';
 import { Preloader } from './components/Preloader';
 import { CustomCursor } from './components/CustomCursor';
 import { Navbar } from './components/Navbar';
@@ -30,31 +31,33 @@ export function App() {
 
   return (
     <AtelierProvider>
-      <Preloader onComplete={handlePreloaderDone} />
-      <CustomCursor />
-      <Navbar />
+      <SmoothScrollProvider ready={heroReady}>
+        <Preloader onComplete={handlePreloaderDone} />
+        <CustomCursor />
+        <Navbar />
 
-      <main>
-        <CinematicHero ready={heroReady} />
-        <BrandIntroduction />
-        <SignatureCollection />
-        <ArtisanBakerySection />
-        <Interactive3DShowcase />
-        <CustomizationPromo />
-        <BestSellers />
-        <BrandStorytelling />
-        <Testimonials />
-        <FinalCTA />
-      </main>
+        <main>
+          <CinematicHero ready={heroReady} />
+          <BrandIntroduction />
+          <SignatureCollection />
+          <ArtisanBakerySection />
+          <Interactive3DShowcase />
+          <CustomizationPromo />
+          <BestSellers />
+          <BrandStorytelling />
+          <Testimonials />
+          <FinalCTA />
+        </main>
 
-      <Footer />
+        <Footer />
 
-      <CartDrawer />
-      <CakeDetailModal />
-      <CustomCakeModal />
-      <AccountModal />
-      <PolicyModal />
-      <ToastNotification />
+        <CartDrawer />
+        <CakeDetailModal />
+        <CustomCakeModal />
+        <AccountModal />
+        <PolicyModal />
+        <ToastNotification />
+      </SmoothScrollProvider>
     </AtelierProvider>
   );
 }

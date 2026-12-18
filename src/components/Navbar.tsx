@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ShoppingBag, User, Menu, X, ArrowUpRight, Sparkles, Phone } from 'lucide-react';
 import { useAtelier } from '../context/AtelierContext';
+import { useSmoothScroll } from '../context/SmoothScrollContext';
 import { SHOP_INFO } from '../data/cakes';
 
 const NAV_LINKS = [
@@ -14,18 +15,22 @@ const NAV_LINKS = [
 
 export function Navbar() {
   const { cartCount, setCartOpen, setAccountOpen, openCustomizer } = useAtelier();
+  const { scrollTo, subscribeScroll, setMenuScrollLocked } = useSmoothScroll();
   const [scrolled, setScrolled] = useState(false);
+  const [scrollProgress, setScrollProgress] = useState(0);
   const [menuOpen, setMenuOpen] = useState(false);
   const [activeHref, setActiveHref] = useState('#home');
 
   useEffect(() => {
-    const onScroll = () => {
-      setScrolled(window.scrollY > 48);
-    };
-    onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, []);
+    return subscribeScroll((y) => {
+      setScrolled(y > 48);
+      const maxScroll = Math.max(
+        1,
+        document.documentElement.scrollHeight - window.innerHeight
+      );
+      setScrollProgress(Math.min(1, Math.max(0, y / maxScroll)));
+    });
+  }, [subscribeScroll]);
 
   useEffect(() => {
     const ids = ['home', 'collection', 'bakery', 'custom-cake', 'our-story', 'contact'];
@@ -52,18 +57,16 @@ export function Navbar() {
   }, []);
 
   useEffect(() => {
-    document.body.style.overflow = menuOpen ? 'hidden' : '';
+    setMenuScrollLocked(menuOpen);
     return () => {
-      document.body.style.overflow = '';
+      setMenuScrollLocked(false);
     };
-  }, [menuOpen]);
+  }, [menuOpen, setMenuScrollLocked]);
 
   const handleNavClick = (href: string) => {
     setMenuOpen(false);
-    const target = document.querySelector(href);
-    if (target) {
-      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
+    setMenuScrollLocked(false);
+    scrollTo(href, { duration: 1.25 });
   };
 
   return (
@@ -87,12 +90,12 @@ export function Navbar() {
             aria-label="Trang chủ Tiệm Bánh CACAO"
           >
             <span className="flex h-9 w-9 items-center justify-center rounded-full border border-[#C8A464]/55 bg-[#060811]/45 transition-colors duration-300 group-hover:border-[#C8A464]">
-              <span className="font-[var(--font-display)] text-xs font-medium tracking-[0.12em] text-[#E6CFA3]">
+              <span className="font-display text-xs font-medium tracking-[0.12em] text-[#E6CFA3]">
                 {SHOP_INFO.shortMark}
               </span>
             </span>
             <div className="flex flex-col">
-              <span className="font-[var(--font-display)] text-sm font-medium tracking-[0.16em] text-[#F7F3EC] uppercase sm:text-[15px]">
+              <span className="font-display text-sm font-medium tracking-[0.16em] text-[#F7F3EC] uppercase sm:text-[15px]">
                 {SHOP_INFO.name}
               </span>
               <span className="text-[9px] tracking-[0.22em] text-[#C8A464]/85 uppercase">
@@ -167,6 +170,17 @@ export function Navbar() {
             </button>
           </div>
         </div>
+
+        {/* Đường chỉ vàng tiến trình cuộn toàn trang */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute right-0 bottom-0 left-0 h-[1.5px] bg-white/[0.04]"
+        >
+          <div
+            className="h-full origin-left bg-gradient-to-r from-[#9E1B32] via-[#C8A464] to-[#F2DFBE] transition-transform duration-150 ease-out"
+            style={{ transform: `scaleX(${scrollProgress})` }}
+          />
+        </div>
       </header>
 
       {/* Menu Toàn Màn Hình Có Hiệu Ứng */}
@@ -182,13 +196,14 @@ export function Navbar() {
         />
 
         <div
+          data-lenis-prevent
           className={`relative mx-auto flex h-full max-w-[1440px] flex-col justify-between overflow-y-auto px-6 py-7 transition-transform duration-500 md:px-12 lg:px-16 ${
             menuOpen ? 'translate-y-0' : '-translate-y-6'
           }`}
         >
           <div className="flex items-center justify-between border-b border-white/10 pb-6">
             <div className="flex items-center gap-3">
-              <span className="font-[var(--font-display)] text-base tracking-[0.2em] text-[#E6CFA3] uppercase">
+              <span className="font-display text-base tracking-[0.2em] text-[#E6CFA3] uppercase">
                 {SHOP_INFO.name}
               </span>
               <span className="hidden text-[10px] tracking-[0.22em] text-white/45 uppercase sm:inline">
@@ -224,7 +239,7 @@ export function Navbar() {
                   }`}
                 >
                   <span className="font-mono text-xs text-[#C8A464]/65">0{idx + 1}</span>
-                  <span className="font-[var(--font-serif)] text-3xl font-normal tracking-wide text-[#F7F3EC] transition-all duration-300 group-hover:translate-x-2 group-hover:text-[#E6CFA3] sm:text-5xl">
+                  <span className="font-serif text-3xl font-normal tracking-wide text-[#F7F3EC] transition-all duration-300 group-hover:translate-x-2 group-hover:text-[#E6CFA3] sm:text-5xl">
                     {link.label}
                   </span>
                   <ArrowUpRight className="h-5 w-5 text-[#C8A464] opacity-0 transition-all duration-300 group-hover:opacity-100" />
@@ -238,7 +253,7 @@ export function Navbar() {
                   <Sparkles className="h-3.5 w-3.5" />
                   Đặt Bánh Theo Yêu Cầu
                 </div>
-                <h3 className="mt-3 font-[var(--font-serif)] text-2xl font-normal text-[#F7F3EC]">
+                <h3 className="mt-3 font-serif text-2xl font-normal text-[#F7F3EC]">
                   Tự Tay Thiết Kế Chiếc Bánh 3D Riêng
                 </h3>
                 <p className="mt-2 text-xs leading-relaxed text-white/65">

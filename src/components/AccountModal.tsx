@@ -47,7 +47,7 @@ export function AccountModal() {
 
         {signedInUser ? (
           <div className="mt-5">
-            <h3 className="font-[var(--font-serif)] text-3xl font-normal">
+            <h3 className="font-serif text-3xl font-normal">
               Xin chào, {signedInUser}
             </h3>
             <p className="mt-2 text-xs leading-relaxed text-white/65">
@@ -73,7 +73,7 @@ export function AccountModal() {
           </div>
         ) : (
           <>
-            <h3 className="mt-2 font-[var(--font-serif)] text-3xl font-normal">
+            <h3 className="mt-2 font-serif text-3xl font-normal">
               {mode === 'signin' ? 'Đăng Nhập Thành Viên' : 'Đăng Ký Thành Viên Mới'}
             </h3>
             <p className="mt-2 text-xs leading-relaxed text-white/60">

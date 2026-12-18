@@ -1,12 +1,18 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ArrowRight, Check, Instagram, MapPin, Phone, Mail, Clock } from 'lucide-react';
 import { useAtelier } from '../../context/AtelierContext';
+import { useSmoothScroll } from '../../context/SmoothScrollContext';
+import { useScrollChoreography } from '../../hooks/useScrollChoreography';
 import { SHOP_INFO } from '../../data/cakes';
 
 export function Footer() {
+  const footerRef = useRef<HTMLElement>(null);
   const { setActivePolicy, openCustomizer, showToast } = useAtelier();
+  const { scrollTo: smoothScrollTo } = useSmoothScroll();
   const [email, setEmail] = useState('');
   const [subscribed, setSubscribed] = useState(false);
+
+  useScrollChoreography(footerRef);
 
   const handleSubscribe = (e: React.FormEvent) => {
     e.preventDefault();
@@ -17,27 +23,27 @@ export function Footer() {
   };
 
   const scrollTo = (selector: string) => {
-    const el = document.querySelector(selector);
-    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    smoothScrollTo(selector, { duration: 1.25 });
   };
 
   return (
     <footer
       id="contact"
+      ref={footerRef}
       className="relative border-t border-white/10 bg-[#05060B] pt-20 pb-10 text-[#F7F3EC]"
     >
       <div className="mx-auto max-w-[1440px] px-6 md:px-10 lg:px-14">
-        <div className="grid gap-12 pb-16 lg:grid-cols-12">
+        <div data-scroll-stagger-group className="grid gap-12 pb-16 lg:grid-cols-12">
           {/* Cột Thương Hiệu */}
-          <div className="lg:col-span-4">
+          <div data-scroll-stagger-item className="lg:col-span-4">
             <div className="flex items-center gap-3">
               <span className="flex h-10 w-10 items-center justify-center rounded-full border border-[#C8A464]/55">
-                <span className="font-[var(--font-display)] text-xs tracking-[0.14em] text-[#E6CFA3]">
+                <span className="font-display text-xs tracking-[0.14em] text-[#E6CFA3]">
                   {SHOP_INFO.shortMark}
                 </span>
               </span>
               <div>
-                <p className="font-[var(--font-display)] text-base tracking-[0.18em] uppercase">
+                <p className="font-display text-base tracking-[0.18em] uppercase">
                   {SHOP_INFO.name}
                 </p>
                 <p className="text-[9px] tracking-[0.22em] text-[#C8A464]/85 uppercase">
@@ -70,7 +76,7 @@ export function Footer() {
           </div>
 
           {/* Điều Hướng */}
-          <div className="sm:col-span-4 lg:col-span-2">
+          <div data-scroll-stagger-item className="sm:col-span-4 lg:col-span-2">
             <h3 className="text-[10px] font-semibold tracking-[0.22em] text-[#C8A464] uppercase">
               Điều Hướng
             </h3>
@@ -96,7 +102,7 @@ export function Footer() {
           </div>
 
           {/* Danh Mục Sản Phẩm */}
-          <div className="sm:col-span-4 lg:col-span-2">
+          <div data-scroll-stagger-item className="sm:col-span-4 lg:col-span-2">
             <h3 className="text-[10px] font-semibold tracking-[0.22em] text-[#C8A464] uppercase">
               Danh Mục Bánh
             </h3>
@@ -124,7 +130,7 @@ export function Footer() {
           </div>
 
           {/* Liên Hệ & Nhận Tin */}
-          <div className="lg:col-span-4">
+          <div data-scroll-stagger-item className="lg:col-span-4">
             <h3 className="text-[10px] font-semibold tracking-[0.22em] text-[#C8A464] uppercase">
               Liên Hệ & Thực Đơn Mới
             </h3>

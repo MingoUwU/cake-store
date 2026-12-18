@@ -104,7 +104,10 @@ export function CustomCakeModal() {
         onClick={closeCustomizer}
       />
 
-      <div className="relative grid max-h-[94vh] w-full max-w-6xl overflow-y-auto border border-[#C8A464]/30 bg-[#080A12] text-[#F7F3EC] shadow-2xl lg:grid-cols-12 lg:overflow-hidden">
+      <div
+        data-lenis-prevent
+        className="relative grid max-h-[94vh] w-full max-w-6xl overflow-y-auto border border-[#C8A464]/30 bg-[#080A12] text-[#F7F3EC] shadow-2xl lg:grid-cols-12 lg:overflow-hidden"
+      >
         <button
           type="button"
           onClick={closeCustomizer}
@@ -167,7 +170,7 @@ export function CustomCakeModal() {
               <span className="block text-[9px] tracking-[0.18em] text-white/45 uppercase">
                 Giá Ước Tính
               </span>
-              <span className="font-[var(--font-serif)] text-3xl text-[#E6CFA3]">
+              <span className="font-serif text-3xl text-[#E6CFA3]">
                 {formatVND(computedPrice)}
               </span>
             </div>
@@ -181,7 +184,7 @@ export function CustomCakeModal() {
               <span className="text-[10px] tracking-[0.22em] text-[#C8A464] uppercase">
                 Thiết Kế Bánh Theo Yêu Cầu
               </span>
-              <h3 className="mt-1 font-[var(--font-serif)] text-3xl font-normal">
+              <h3 className="mt-1 font-serif text-3xl font-normal">
                 Tạo Chiếc Bánh Mang Dấu Ấn Riêng
               </h3>
             </div>

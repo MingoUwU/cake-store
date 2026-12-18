@@ -2,10 +2,14 @@ import { useRef } from 'react';
 import { Star, ArrowLeft, ArrowRight, Eye, ShoppingBag } from 'lucide-react';
 import { ALL_PRODUCTS, formatVND } from '../../data/cakes';
 import { useAtelier } from '../../context/AtelierContext';
+import { useScrollChoreography } from '../../hooks/useScrollChoreography';
 
 export function BestSellers() {
+  const sectionRef = useRef<HTMLElement>(null);
   const { openCakeDetail, addToCart } = useAtelier();
   const trackRef = useRef<HTMLDivElement>(null);
+
+  useScrollChoreography(sectionRef);
 
   const bestSellers = ALL_PRODUCTS.filter((c) => c.bestseller);
 
@@ -19,22 +23,33 @@ export function BestSellers() {
   };
 
   return (
-    <section className="relative bg-[#F9F6F0] py-24 text-[#141214] md:py-32">
+    <section
+      ref={sectionRef}
+      data-scroll-section
+      className="relative bg-[#F9F6F0] py-24 text-[#141214] md:py-32"
+    >
       <div className="mx-auto max-w-[1440px] px-6 md:px-10 lg:px-14">
         <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-end">
           <div>
-            <div className="flex items-center gap-4">
-              <span className="h-[1px] w-10 bg-[#9E1B32]" />
+            <div data-scroll-text className="flex items-center gap-4">
+              <span data-scroll-rule className="h-[1px] w-10 bg-[#9E1B32]" />
               <span className="text-[10px] font-semibold tracking-[0.26em] text-[#9E1B32] uppercase">
                 Được Khách Hàng Đặt Nhiều Nhất
               </span>
             </div>
-            <h2 className="mt-5 font-[var(--font-serif)] text-[clamp(2.35rem,4.6vw,4.1rem)] leading-[1] font-normal uppercase">
-              MÓN <span className="italic text-[#8C162A]">BÁN CHẠY NHẤT</span>
+            <h2
+              data-scroll-headline
+              className="mt-5 font-serif text-[clamp(2.35rem,4.6vw,4.1rem)] leading-[1] font-normal uppercase"
+            >
+              <span className="mask-line">
+                <span data-scroll-line className="inline-block">
+                  MÓN <span className="italic text-[#8C162A]">BÁN CHẠY NHẤT</span>
+                </span>
+              </span>
             </h2>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div data-scroll-text className="flex items-center gap-3">
             <button
               type="button"
               onClick={() => scrollTrack('left')}
@@ -56,16 +71,21 @@ export function BestSellers() {
 
         <div
           ref={trackRef}
+          data-scroll-stagger-group
           className="no-scrollbar mt-12 flex snap-x snap-mandatory gap-7 overflow-x-auto pb-6 lg:gap-9"
         >
           {bestSellers.map((cake, idx) => (
             <article
               key={cake.id}
+              data-scroll-stagger-item
               className={`group flex w-[82vw] max-w-[390px] shrink-0 snap-start flex-col sm:w-[360px] ${
                 idx % 2 === 1 ? 'lg:mt-10' : ''
               }`}
             >
-              <div className="relative aspect-[3/3.8] overflow-hidden bg-[#E5DDD0] shadow-[0_20px_50px_rgba(20,18,20,0.08)]">
+              <div
+                data-scroll-image
+                className="relative aspect-[3/3.8] overflow-hidden bg-[#E5DDD0] shadow-[0_20px_50px_rgba(20,18,20,0.08)]"
+              >
                 <img
                   src={cake.image}
                   alt={cake.name}
@@ -118,12 +138,12 @@ export function BestSellers() {
                   <p className="text-[10px] tracking-[0.18em] text-[#9E1B32] uppercase">
                     {cake.category}
                   </p>
-                  <h3 className="mt-1 font-[var(--font-serif)] text-2xl font-medium text-[#141214]">
+                  <h3 className="mt-1 font-serif text-2xl font-medium text-[#141214]">
                     {cake.name}
                   </h3>
                   <p className="mt-0.5 text-xs text-[#58514D]">{cake.subtitle}</p>
                 </div>
-                <span className="shrink-0 font-[var(--font-serif)] text-2xl font-semibold text-[#141214]">
+                <span className="shrink-0 font-serif text-2xl font-semibold text-[#141214]">
                   {formatVND(cake.startingPrice)}
                 </span>
               </div>

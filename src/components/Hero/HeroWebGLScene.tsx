@@ -17,11 +17,99 @@ export interface HeroMotionState {
   entered: boolean;
 }
 
+let cachedSatinTextures: {
+  map: THREE.CanvasTexture;
+  bumpMap: THREE.CanvasTexture;
+  roughnessMap: THREE.CanvasTexture;
+} | null = null;
+
+function getSatinSilkTextures() {
+  if (cachedSatinTextures) return cachedSatinTextures;
+
+  const w = 512;
+  const h = 256;
+
+  const colorCanvas = document.createElement('canvas');
+  colorCanvas.width = w;
+  colorCanvas.height = h;
+  const ctx = colorCanvas.getContext('2d')!;
+
+  // Rich haute-couture burgundy-crimson silk gradient across width with center highlight
+  const vGrad = ctx.createLinearGradient(0, 0, 0, h);
+  vGrad.addColorStop(0.0, '#6a0918');
+  vGrad.addColorStop(0.05, '#c99b4e'); // subtle woven champagne-gold selvedge hem
+  vGrad.addColorStop(0.085, '#7e0c1e');
+  vGrad.addColorStop(0.28, '#9f132a');
+  vGrad.addColorStop(0.5, '#ba1c37');
+  vGrad.addColorStop(0.72, '#991128');
+  vGrad.addColorStop(0.915, '#7e0c1e');
+  vGrad.addColorStop(0.95, '#c99b4e'); // matching gold selvedge hem
+  vGrad.addColorStop(1.0, '#6a0918');
+  ctx.fillStyle = vGrad;
+  ctx.fillRect(0, 0, w, h);
+
+  // Subtle diagonal silk sheen streaks
+  for (let i = 0; i < 180; i++) {
+    const y = (i / 180) * h;
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(255, 210, 220, 0.035)' : 'rgba(40, 2, 10, 0.045)';
+    ctx.fillRect(0, y, w, 1.2);
+  }
+
+  // Fine woven silk bump + roughness variation
+  const bumpCanvas = document.createElement('canvas');
+  bumpCanvas.width = w;
+  bumpCanvas.height = h;
+  const bCtx = bumpCanvas.getContext('2d')!;
+  bCtx.fillStyle = '#808080';
+  bCtx.fillRect(0, 0, w, h);
+
+  const roughCanvas = document.createElement('canvas');
+  roughCanvas.width = w;
+  roughCanvas.height = h;
+  const rCtx = roughCanvas.getContext('2d')!;
+  rCtx.fillStyle = '#383838'; // glossy satin
+  rCtx.fillRect(0, 0, w, h);
+
+  // Metallic lower roughness on the two thin gold selvedge threads
+  rCtx.fillStyle = '#181818';
+  rCtx.fillRect(0, Math.floor(h * 0.04), w, Math.floor(h * 0.028));
+  rCtx.fillRect(0, Math.floor(h * 0.932), w, Math.floor(h * 0.028));
+
+  for (let y = 0; y < h; y += 2) {
+    const lum = 122 + Math.round(Math.sin(y * 1.4) * 14);
+    bCtx.fillStyle = `rgb(${lum},${lum},${lum})`;
+    bCtx.fillRect(0, y, w, 1);
+  }
+  for (let x = 0; x < w; x += 6) {
+    bCtx.fillStyle = 'rgba(255,255,255,0.06)';
+    bCtx.fillRect(x, 0, 2, h);
+  }
+
+  const map = new THREE.CanvasTexture(colorCanvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = THREE.RepeatWrapping;
+  map.wrapT = THREE.ClampToEdgeWrapping;
+  map.repeat.set(3, 1);
+
+  const bumpMap = new THREE.CanvasTexture(bumpCanvas);
+  bumpMap.wrapS = THREE.RepeatWrapping;
+  bumpMap.wrapT = THREE.ClampToEdgeWrapping;
+  bumpMap.repeat.set(6, 2);
+
+  const roughnessMap = new THREE.CanvasTexture(roughCanvas);
+  roughnessMap.wrapS = THREE.RepeatWrapping;
+  roughnessMap.wrapT = THREE.ClampToEdgeWrapping;
+  roughnessMap.repeat.set(3, 1);
+
+  cachedSatinTextures = { map, bumpMap, roughnessMap };
+  return cachedSatinTextures;
+}
+
 interface SatinRibbonProps {
   points: [number, number, number][];
   width: number;
   twistTurns: number;
-  color: string;
+  tint: string;
   sheenColor: string;
   phase: number;
   parallaxStrength: number;
@@ -33,7 +121,7 @@ function SatinRibbon({
   points,
   width,
   twistTurns,
-  color,
+  tint,
   sheenColor,
   phase,
   parallaxStrength,
@@ -41,6 +129,7 @@ function SatinRibbon({
   reducedMotion,
 }: SatinRibbonProps) {
   const meshRef = useRef<THREE.Mesh>(null);
+  const { map, bumpMap, roughnessMap } = useMemo(() => getSatinSilkTextures(), []);
 
   const { geometry, basePositions, uCoords } = useMemo(() => {
     const curve = new THREE.CatmullRomCurve3(
@@ -49,8 +138,8 @@ function SatinRibbon({
       'catmullrom',
       0.55
     );
-    const segsU = 110;
-    const segsV = 10;
+    const segsU = 128;
+    const segsV = 12;
     const frames = curve.computeFrenetFrames(segsU, false);
 
     const positions: number[] = [];
@@ -64,9 +153,11 @@ function SatinRibbon({
       const N = frames.normals[i];
       const B = frames.binormals[i];
 
-      const twist = u * Math.PI * 2 * twistTurns + Math.sin(u * Math.PI * 3.2) * 0.62;
-      const taper = Math.sin(Math.pow(u, 0.85) * Math.PI);
-      const halfW = width * 0.5 * (0.34 + 0.66 * taper);
+      const twist =
+        u * Math.PI * 2 * twistTurns +
+        Math.sin(u * Math.PI * 2.8 + phase) * 0.68;
+      const taper = Math.sin(Math.pow(u, 0.88) * Math.PI);
+      const halfW = width * 0.5 * (0.28 + 0.72 * taper);
 
       const cosT = Math.cos(twist);
       const sinT = Math.sin(twist);
@@ -81,7 +172,10 @@ function SatinRibbon({
       for (let j = 0; j <= segsV; j++) {
         const v = j / segsV;
         const offset = (v - 0.5) * 2 * halfW;
-        const camber = Math.sin(v * Math.PI) * 0.095 * Math.sin(u * Math.PI * 5 + phase);
+        // Organic billowing silk S-fold camber across the ribbon width
+        const camber =
+          Math.sin(v * Math.PI) * 0.115 * Math.sin(u * Math.PI * 4.5 + phase) +
+          Math.sin(v * Math.PI * 2) * 0.032 * Math.cos(u * Math.PI * 6);
 
         positions.push(
           center.x + dirX * offset + perpX * camber,
@@ -135,32 +229,36 @@ function SatinRibbon({
       const u = uCoords[i];
       const i3 = i * 3;
       const env = Math.sin(u * Math.PI);
-      const wave = Math.sin(u * 7.2 - t * 1.05 + phase) * 0.08 * env;
-      const wave2 = Math.cos(u * 4.0 - t * 0.72 + phase * 1.3) * 0.055 * env;
+      const wave = Math.sin(u * 6.8 - t * 0.95 + phase) * 0.09 * env;
+      const wave2 = Math.cos(u * 3.8 - t * 0.65 + phase * 1.4) * 0.06 * env;
       arr[i3] = basePositions[i3] + wave2;
-      arr[i3 + 1] = basePositions[i3 + 1] + wave * 0.6;
-      arr[i3 + 2] = basePositions[i3 + 2] + wave * 1.15;
+      arr[i3 + 1] = basePositions[i3 + 1] + wave * 0.62;
+      arr[i3 + 2] = basePositions[i3 + 2] + wave * 1.25;
     }
     posAttr.needsUpdate = true;
     mesh.geometry.computeVertexNormals();
 
     const targetX = m.mouseX * parallaxStrength;
     const targetY =
-      -m.mouseY * parallaxStrength * 0.6 + m.scrollProgress * 1.1 * parallaxStrength;
-    mesh.position.x = THREE.MathUtils.lerp(mesh.position.x, targetX, 0.045);
-    mesh.position.y = THREE.MathUtils.lerp(mesh.position.y, targetY, 0.045);
+      -m.mouseY * parallaxStrength * 0.55 + m.scrollProgress * 1.2 * parallaxStrength;
+    mesh.position.x = THREE.MathUtils.lerp(mesh.position.x, targetX, 0.042);
+    mesh.position.y = THREE.MathUtils.lerp(mesh.position.y, targetY, 0.042);
   });
 
   return (
     <mesh ref={meshRef} geometry={geometry}>
       <meshPhysicalMaterial
-        color={color}
-        roughness={0.22}
-        metalness={0.14}
+        color={tint}
+        map={map}
+        bumpMap={bumpMap}
+        bumpScale={0.015}
+        roughnessMap={roughnessMap}
+        roughness={0.28}
+        metalness={0.18}
         sheen={1.0}
-        sheenRoughness={0.26}
+        sheenRoughness={0.22}
         sheenColor={sheenColor}
-        clearcoat={0.55}
+        clearcoat={0.62}
         clearcoatRoughness={0.18}
         side={THREE.DoubleSide}
       />
@@ -170,8 +268,8 @@ function SatinRibbon({
 
 interface FloatingFruitSpec {
   kind: 'strawberry' | 'blueberry' | 'raspberry' | 'blackberry';
-  nx: number; // fraction of half-viewport width (-1..+1)
-  ny: number; // fraction of half-viewport height (-1..+1)
+  nx: number;
+  ny: number;
   z: number;
   rot: [number, number, number];
   scale: number;
@@ -182,23 +280,23 @@ interface FloatingFruitSpec {
 }
 
 const BACK_FRUITS: FloatingFruitSpec[] = [
-  { kind: 'strawberry', nx: -0.58, ny: 0.54, z: -1.4, rot: [0.3, 0.5, -0.45], scale: 0.44, speed: 0.75, amp: 0.13, parallax: 0.24, scrollFactor: 0.75 },
-  { kind: 'blueberry', nx: -0.42, ny: 0.72, z: -1.7, rot: [0.6, 0.2, 0.3], scale: 0.34, speed: 0.9, amp: 0.11, parallax: 0.2, scrollFactor: 0.55 },
-  { kind: 'blackberry', nx: 0.54, ny: 0.6, z: -1.5, rot: [-0.2, 0.7, 0.35], scale: 0.42, speed: 0.7, amp: 0.14, parallax: 0.24, scrollFactor: 0.85 },
-  { kind: 'raspberry', nx: 0.68, ny: -0.1, z: -1.5, rot: [0.5, -0.3, 0.4], scale: 0.42, speed: 0.85, amp: 0.13, parallax: 0.22, scrollFactor: 0.65 },
-  { kind: 'blueberry', nx: -0.66, ny: -0.22, z: -1.35, rot: [0.2, 0.8, -0.2], scale: 0.35, speed: 0.8, amp: 0.1, parallax: 0.24, scrollFactor: 0.7 },
-  { kind: 'strawberry', nx: 0.45, ny: -0.32, z: -1.45, rot: [-0.4, -0.6, 0.55], scale: 0.38, speed: 0.68, amp: 0.12, parallax: 0.2, scrollFactor: 0.6 },
+  { kind: 'strawberry', nx: -0.52, ny: 0.52, z: -1.4, rot: [0.3, 0.5, -0.45], scale: 0.44, speed: 0.72, amp: 0.13, parallax: 0.24, scrollFactor: 0.75 },
+  { kind: 'blueberry', nx: -0.38, ny: 0.72, z: -1.7, rot: [0.6, 0.2, 0.3], scale: 0.34, speed: 0.88, amp: 0.11, parallax: 0.2, scrollFactor: 0.55 },
+  { kind: 'blackberry', nx: 0.5, ny: 0.58, z: -1.5, rot: [-0.2, 0.7, 0.35], scale: 0.42, speed: 0.68, amp: 0.14, parallax: 0.24, scrollFactor: 0.85 },
+  { kind: 'raspberry', nx: 0.64, ny: -0.06, z: -1.5, rot: [0.5, -0.3, 0.4], scale: 0.42, speed: 0.84, amp: 0.13, parallax: 0.22, scrollFactor: 0.65 },
+  { kind: 'blueberry', nx: -0.62, ny: -0.18, z: -1.35, rot: [0.2, 0.8, -0.2], scale: 0.35, speed: 0.78, amp: 0.1, parallax: 0.24, scrollFactor: 0.7 },
+  { kind: 'strawberry', nx: 0.42, ny: -0.28, z: -1.45, rot: [-0.4, -0.6, 0.55], scale: 0.38, speed: 0.66, amp: 0.12, parallax: 0.2, scrollFactor: 0.6 },
 ];
 
 const FRONT_FRUITS: FloatingFruitSpec[] = [
-  { kind: 'strawberry', nx: -0.64, ny: 0.24, z: 0.55, rot: [0.25, 0.4, -0.52], scale: 0.48, speed: 0.9, amp: 0.15, parallax: 0.56, scrollFactor: 1.45 },
-  { kind: 'raspberry', nx: -0.48, ny: -0.26, z: 0.75, rot: [-0.3, 0.6, 0.28], scale: 0.42, speed: 1.05, amp: 0.13, parallax: 0.64, scrollFactor: 1.65 },
-  { kind: 'blueberry', nx: -0.52, ny: 0.62, z: 0.4, rot: [0.4, 0.1, 0.7], scale: 0.36, speed: 1.15, amp: 0.12, parallax: 0.5, scrollFactor: 1.3 },
-  { kind: 'blackberry', nx: 0.62, ny: 0.32, z: 0.6, rot: [0.35, -0.45, 0.3], scale: 0.46, speed: 0.85, amp: 0.15, parallax: 0.6, scrollFactor: 1.55 },
-  { kind: 'strawberry', nx: 0.5, ny: -0.2, z: 0.78, rot: [-0.25, -0.5, 0.65], scale: 0.45, speed: 0.95, amp: 0.14, parallax: 0.66, scrollFactor: 1.7 },
-  { kind: 'blueberry', nx: 0.54, ny: 0.58, z: 0.35, rot: [0.7, -0.2, 0.4], scale: 0.34, speed: 1.1, amp: 0.11, parallax: 0.48, scrollFactor: 1.25 },
-  { kind: 'raspberry', nx: -0.76, ny: -0.04, z: 0.25, rot: [0.15, 0.5, -0.35], scale: 0.38, speed: 0.88, amp: 0.12, parallax: 0.52, scrollFactor: 1.35 },
-  { kind: 'blackberry', nx: 0.76, ny: 0.04, z: 0.22, rot: [-0.4, 0.3, -0.25], scale: 0.4, speed: 0.92, amp: 0.13, parallax: 0.52, scrollFactor: 1.4 },
+  { kind: 'strawberry', nx: -0.58, ny: 0.24, z: 0.55, rot: [0.25, 0.4, -0.52], scale: 0.48, speed: 0.88, amp: 0.15, parallax: 0.56, scrollFactor: 1.45 },
+  { kind: 'raspberry', nx: -0.44, ny: -0.22, z: 0.75, rot: [-0.3, 0.6, 0.28], scale: 0.42, speed: 1.02, amp: 0.13, parallax: 0.64, scrollFactor: 1.65 },
+  { kind: 'blueberry', nx: -0.48, ny: 0.62, z: 0.4, rot: [0.4, 0.1, 0.7], scale: 0.36, speed: 1.12, amp: 0.12, parallax: 0.5, scrollFactor: 1.3 },
+  { kind: 'blackberry', nx: 0.56, ny: 0.3, z: 0.6, rot: [0.35, -0.45, 0.3], scale: 0.46, speed: 0.84, amp: 0.15, parallax: 0.6, scrollFactor: 1.55 },
+  { kind: 'strawberry', nx: 0.46, ny: -0.18, z: 0.78, rot: [-0.25, -0.5, 0.65], scale: 0.45, speed: 0.92, amp: 0.14, parallax: 0.66, scrollFactor: 1.7 },
+  { kind: 'blueberry', nx: 0.5, ny: 0.58, z: 0.35, rot: [0.7, -0.2, 0.4], scale: 0.34, speed: 1.08, amp: 0.11, parallax: 0.48, scrollFactor: 1.25 },
+  { kind: 'raspberry', nx: -0.72, ny: -0.02, z: 0.25, rot: [0.15, 0.5, -0.35], scale: 0.38, speed: 0.86, amp: 0.12, parallax: 0.52, scrollFactor: 1.35 },
+  { kind: 'blackberry', nx: 0.72, ny: 0.06, z: 0.22, rot: [-0.4, 0.3, -0.25], scale: 0.4, speed: 0.9, amp: 0.13, parallax: 0.52, scrollFactor: 1.4 },
 ];
 
 function FloatingFruit({
@@ -256,6 +354,104 @@ function FloatingFruit({
   );
 }
 
+/** Delicate floating 24k edible gold leaf flakes catching studio rim lights */
+function FloatingGoldFlakes({
+  halfW,
+  halfH,
+  motionRef,
+  reducedMotion,
+}: {
+  halfW: number;
+  halfH: number;
+  motionRef: React.MutableRefObject<HeroMotionState>;
+  reducedMotion: boolean;
+}) {
+  const groupRef = useRef<THREE.Group>(null);
+
+  const flakes = useMemo(() => {
+    const arr: {
+      x: number;
+      y: number;
+      z: number;
+      rx: number;
+      ry: number;
+      rz: number;
+      s: number;
+      speed: number;
+    }[] = [];
+    const seeds = [
+      [-0.45, 0.48, 0.8],
+      [-0.62, 0.12, 0.4],
+      [-0.36, -0.14, 0.9],
+      [-0.78, 0.44, 0.2],
+      [0.44, 0.52, 0.7],
+      [0.64, 0.15, 0.5],
+      [0.38, -0.08, 0.95],
+      [0.76, -0.26, 0.3],
+      [-0.28, 0.68, 0.5],
+      [0.3, 0.66, 0.6],
+      [-0.54, -0.34, 0.4],
+      [0.54, -0.32, 0.45],
+    ];
+    seeds.forEach(([nx, ny, z], idx) => {
+      arr.push({
+        x: nx * halfW,
+        y: ny * halfH,
+        z,
+        rx: idx * 0.9,
+        ry: idx * 1.3,
+        rz: idx * 0.5,
+        s: 0.042 + (idx % 3) * 0.018,
+        speed: 0.5 + (idx % 4) * 0.18,
+      });
+    });
+    return arr;
+  }, [halfW, halfH]);
+
+  useFrame((state) => {
+    const g = groupRef.current;
+    if (!g || reducedMotion) return;
+    const t = state.clock.elapsedTime;
+    const m = motionRef.current;
+    g.position.x = THREE.MathUtils.lerp(g.position.x, m.mouseX * 0.35, 0.04);
+    g.position.y = THREE.MathUtils.lerp(
+      g.position.y,
+      -m.mouseY * 0.25 + m.scrollProgress * 0.9,
+      0.04
+    );
+
+    g.children.forEach((child, idx) => {
+      const f = flakes[idx];
+      if (!f) return;
+      child.rotation.x = f.rx + t * f.speed * 0.45;
+      child.rotation.y = f.ry + t * f.speed * 0.6;
+      child.position.y = f.y + Math.sin(t * f.speed + idx) * 0.09;
+    });
+  });
+
+  return (
+    <group ref={groupRef}>
+      {flakes.map((f, idx) => (
+        <mesh
+          key={idx}
+          position={[f.x, f.y, f.z]}
+          rotation={[f.rx, f.ry, f.rz]}
+          scale={[f.s, f.s * 1.45, 0.004]}
+        >
+          <dodecahedronGeometry args={[1, 0]} />
+          <meshStandardMaterial
+            color="#f0c96e"
+            metalness={0.98}
+            roughness={0.14}
+            emissive="#5c3d08"
+            emissiveIntensity={0.35}
+          />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
 function AtmosphericDust({
   count,
   motionRef,
@@ -270,17 +466,17 @@ function AtmosphericDust({
   const { positions, colors } = useMemo(() => {
     const pos = new Float32Array(count * 3);
     const col = new Float32Array(count * 3);
-    const cGold = new THREE.Color('#E6CFA3');
-    const cIvory = new THREE.Color('#F7F3EC');
-    const cCrimson = new THREE.Color('#D6455D');
+    const cGold = new THREE.Color('#F2D492');
+    const cIvory = new THREE.Color('#FFF8EE');
+    const cCrimson = new THREE.Color('#E85A73');
 
     for (let i = 0; i < count; i++) {
-      pos[i * 3] = (Math.random() - 0.5) * 12;
-      pos[i * 3 + 1] = (Math.random() - 0.5) * 7.5;
-      pos[i * 3 + 2] = (Math.random() - 0.5) * 4.5;
+      pos[i * 3] = (Math.random() - 0.5) * 12.5;
+      pos[i * 3 + 1] = (Math.random() - 0.5) * 7.6;
+      pos[i * 3 + 2] = (Math.random() - 0.5) * 4.8;
 
       const pick = Math.random();
-      const c = pick < 0.55 ? cGold : pick < 0.85 ? cIvory : cCrimson;
+      const c = pick < 0.62 ? cGold : pick < 0.88 ? cIvory : cCrimson;
       col[i * 3] = c.r;
       col[i * 3 + 1] = c.g;
       col[i * 3 + 2] = c.b;
@@ -294,8 +490,9 @@ function AtmosphericDust({
     canvas.height = 64;
     const ctx = canvas.getContext('2d')!;
     const grad = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
-    grad.addColorStop(0, 'rgba(255,255,255,1)');
-    grad.addColorStop(0.3, 'rgba(255,240,210,0.65)');
+    grad.addColorStop(0, 'rgba(255,252,240,1)');
+    grad.addColorStop(0.26, 'rgba(242,212,146,0.75)');
+    grad.addColorStop(0.6, 'rgba(200,164,100,0.18)');
     grad.addColorStop(1, 'rgba(255,255,255,0)');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 64, 64);
@@ -329,10 +526,10 @@ function AtmosphericDust({
       </bufferGeometry>
       <pointsMaterial
         map={spriteTex}
-        size={0.13}
+        size={0.14}
         vertexColors
         transparent
-        opacity={0.72}
+        opacity={0.76}
         depthWrite={false}
         blending={THREE.AdditiveBlending}
       />
@@ -352,26 +549,26 @@ function HeroLayerContent({
   const { viewport } = useThree();
   const halfW = viewport.width * 0.5;
   const halfH = viewport.height * 0.5;
-  const ribbonW = Math.min(0.95, Math.max(0.55, halfW * 0.21));
+  const ribbonW = Math.min(0.92, Math.max(0.54, halfW * 0.2));
 
-  // Frustum-calibrated ribbon control points so ribbons ALWAYS frame left & right cleanly
+  // Sweeping asymmetrical haute-couture S-curves framing the hero cake with genuine depth
   const backLeftPts = useMemo<[number, number, number][]>(
     () => [
-      [-halfW * 1.25, halfH * 1.15, -1.65],
-      [-halfW * 0.78, halfH * 0.55, -1.2],
-      [-halfW * 0.54, halfH * 0.04, -1.45],
-      [-halfW * 0.72, -halfH * 0.48, -1.15],
-      [-halfW * 1.2, -halfH * 1.1, -1.6],
+      [-halfW * 1.24, halfH * 1.18, -1.75],
+      [-halfW * 0.72, halfH * 0.58, -1.2],
+      [-halfW * 0.44, halfH * 0.08, -1.55],
+      [-halfW * 0.66, -halfH * 0.44, -1.15],
+      [-halfW * 1.18, -halfH * 1.08, -1.65],
     ],
     [halfW, halfH]
   );
 
   const backRightPts = useMemo<[number, number, number][]>(
     () => [
-      [halfW * 1.25, halfH * 1.12, -1.7],
-      [halfW * 0.76, halfH * 0.52, -1.15],
-      [halfW * 0.55, -halfH * 0.05, -1.45],
-      [halfW * 0.74, -halfH * 0.52, -1.2],
+      [halfW * 1.22, halfH * 1.12, -1.7],
+      [halfW * 0.68, halfH * 0.46, -1.15],
+      [halfW * 0.46, -halfH * 0.06, -1.55],
+      [halfW * 0.72, -halfH * 0.54, -1.2],
       [halfW * 1.22, -halfH * 1.12, -1.65],
     ],
     [halfW, halfH]
@@ -379,21 +576,21 @@ function HeroLayerContent({
 
   const frontLeftPts = useMemo<[number, number, number][]>(
     () => [
-      [-halfW * 1.18, halfH * 0.92, 0.25],
-      [-halfW * 0.88, halfH * 0.42, 0.85],
-      [-halfW * 0.72, -halfH * 0.04, 0.5],
-      [-halfW * 0.84, -halfH * 0.48, 0.9],
-      [-halfW * 1.16, -halfH * 0.96, 0.3],
+      [-halfW * 1.16, halfH * 0.88, 0.25],
+      [-halfW * 0.84, halfH * 0.36, 0.92],
+      [-halfW * 0.68, -halfH * 0.08, 0.46],
+      [-halfW * 0.82, -halfH * 0.52, 0.92],
+      [-halfW * 1.14, -halfH * 0.96, 0.3],
     ],
     [halfW, halfH]
   );
 
   const frontRightPts = useMemo<[number, number, number][]>(
     () => [
-      [halfW * 1.18, halfH * 0.94, 0.28],
-      [halfW * 0.86, halfH * 0.4, 0.82],
-      [halfW * 0.73, -halfH * 0.08, 0.48],
-      [halfW * 0.86, -halfH * 0.52, 0.92],
+      [halfW * 1.16, halfH * 0.92, 0.28],
+      [halfW * 0.84, halfH * 0.38, 0.88],
+      [halfW * 0.68, -halfH * 0.1, 0.44],
+      [halfW * 0.84, -halfH * 0.54, 0.94],
       [halfW * 1.16, -halfH * 0.98, 0.32],
     ],
     [halfW, halfH]
@@ -402,35 +599,35 @@ function HeroLayerContent({
   return (
     <>
       <ambientLight intensity={0.48} color="#fff6ec" />
-      <directionalLight position={[-5, 6, 6]} intensity={2.5} color="#fff2de" />
-      <directionalLight position={[6, 3, 4]} intensity={2.0} color="#ffd0d9" />
-      <pointLight position={[0, 1, 3]} intensity={1.8} color="#ffbe86" distance={10} />
-      <pointLight position={[-3.5, -1.5, 2.5]} intensity={1.6} color="#d92644" distance={9} />
-      <pointLight position={[3.5, -1.5, 2.5]} intensity={1.6} color="#d92644" distance={9} />
+      <directionalLight position={[-5, 6, 6]} intensity={2.7} color="#fff2de" />
+      <directionalLight position={[6, 3, 4]} intensity={2.1} color="#ffd0d9" />
+      <pointLight position={[0, 1.5, 3.2]} intensity={2.0} color="#ffc98a" distance={11} />
+      <pointLight position={[-3.5, -1.5, 2.5]} intensity={1.7} color="#e02948" distance={10} />
+      <pointLight position={[3.5, -1.5, 2.5]} intensity={1.7} color="#e02948" distance={10} />
 
       <Environment resolution={128} frames={1}>
         <Lightformer
           form="rect"
-          intensity={2.8}
-          color="#fff5e6"
+          intensity={3.0}
+          color="#fff4e3"
           position={[-6, 4, 4]}
           scale={[5, 8, 1]}
           target={[0, 0, 0]}
         />
         <Lightformer
           form="rect"
-          intensity={2.3}
-          color="#ffc9d2"
+          intensity={2.4}
+          color="#ffc5d0"
           position={[6, 2, 4]}
           scale={[4, 7, 1]}
           target={[0, 0, 0]}
         />
         <Lightformer
           form="ring"
-          intensity={1.6}
-          color="#f3c882"
-          position={[0, 5, -3]}
-          scale={6}
+          intensity={1.8}
+          color="#f7d08a"
+          position={[0, 5.5, -3]}
+          scale={6.5}
           target={[0, 0, 0]}
         />
       </Environment>
@@ -439,10 +636,10 @@ function HeroLayerContent({
         <>
           <SatinRibbon
             points={backLeftPts}
-            width={ribbonW * 1.18}
-            twistTurns={0.42}
-            color="#720c1e"
-            sheenColor="#e53d5c"
+            width={ribbonW * 1.16}
+            twistTurns={0.44}
+            tint="#c6b2b6"
+            sheenColor="#ff5d78"
             phase={0.3}
             parallaxStrength={0.26}
             motionRef={motionRef}
@@ -450,10 +647,10 @@ function HeroLayerContent({
           />
           <SatinRibbon
             points={backRightPts}
-            width={ribbonW * 1.2}
-            twistTurns={-0.44}
-            color="#750d1f"
-            sheenColor="#e8405f"
+            width={ribbonW * 1.18}
+            twistTurns={-0.46}
+            tint="#c6b2b6"
+            sheenColor="#ff5d78"
             phase={2.1}
             parallaxStrength={0.26}
             motionRef={motionRef}
@@ -470,16 +667,16 @@ function HeroLayerContent({
               reducedMotion={reducedMotion}
             />
           ))}
-          <AtmosphericDust count={55} motionRef={motionRef} reducedMotion={reducedMotion} />
+          <AtmosphericDust count={65} motionRef={motionRef} reducedMotion={reducedMotion} />
         </>
       ) : (
         <>
           <SatinRibbon
             points={frontLeftPts}
-            width={ribbonW * 0.92}
-            twistTurns={0.55}
-            color="#9e142c"
-            sheenColor="#ff6c85"
+            width={ribbonW * 0.88}
+            twistTurns={0.58}
+            tint="#ffffff"
+            sheenColor="#ff7c94"
             phase={1.1}
             parallaxStrength={0.52}
             motionRef={motionRef}
@@ -487,10 +684,10 @@ function HeroLayerContent({
           />
           <SatinRibbon
             points={frontRightPts}
-            width={ribbonW * 0.94}
-            twistTurns={-0.58}
-            color="#9e142c"
-            sheenColor="#ff6c85"
+            width={ribbonW * 0.9}
+            twistTurns={-0.6}
+            tint="#ffffff"
+            sheenColor="#ff7c94"
             phase={3.4}
             parallaxStrength={0.52}
             motionRef={motionRef}
@@ -507,7 +704,13 @@ function HeroLayerContent({
               reducedMotion={reducedMotion}
             />
           ))}
-          <AtmosphericDust count={45} motionRef={motionRef} reducedMotion={reducedMotion} />
+          <FloatingGoldFlakes
+            halfW={halfW}
+            halfH={halfH}
+            motionRef={motionRef}
+            reducedMotion={reducedMotion}
+          />
+          <AtmosphericDust count={55} motionRef={motionRef} reducedMotion={reducedMotion} />
         </>
       )}
     </>
@@ -533,7 +736,7 @@ export function HeroWebGLScene({
           antialias: true,
           powerPreference: 'high-performance',
           toneMapping: THREE.ACESFilmicToneMapping,
-          toneMappingExposure: 1.14,
+          toneMappingExposure: 1.16,
         }}
         style={{ pointerEvents: 'none' }}
       >

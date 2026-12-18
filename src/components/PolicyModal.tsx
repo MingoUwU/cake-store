@@ -55,7 +55,7 @@ export function PolicyModal() {
         <p className="text-[10px] tracking-[0.22em] text-[#C8A464] uppercase">
           Chính Sách Tiệm Bánh CACAO
         </p>
-        <h3 className="mt-2 font-[var(--font-serif)] text-3xl font-normal">
+        <h3 className="mt-2 font-serif text-3xl font-normal">
           {content.title}
         </h3>
         <div className="mt-5 space-y-4 text-sm leading-relaxed text-white/75">

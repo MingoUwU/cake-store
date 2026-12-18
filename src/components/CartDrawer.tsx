@@ -52,6 +52,7 @@ export function CartDrawer() {
       />
 
       <aside
+        data-lenis-prevent
         className={`absolute top-0 right-0 flex h-full w-full max-w-md flex-col border-l border-white/10 bg-[#090B14] text-[#F7F3EC] shadow-2xl transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
           isCartOpen ? 'translate-x-0' : 'translate-x-full'
         }`}
@@ -61,7 +62,7 @@ export function CartDrawer() {
           <div className="flex items-center gap-3">
             <ShoppingBag className="h-4 w-4 text-[#C8A464]" strokeWidth={1.6} />
             <div>
-              <h2 className="font-[var(--font-display)] text-sm tracking-[0.16em] uppercase">
+              <h2 className="font-display text-sm tracking-[0.16em] uppercase">
                 Giỏ Hàng CACAO
               </h2>
               <p className="text-[10px] tracking-[0.12em] text-white/50">
@@ -87,7 +88,7 @@ export function CartDrawer() {
             <p className="mt-6 text-[10px] tracking-[0.24em] text-[#C8A464] uppercase">
               Đã Tiếp Nhận Đơn Bánh
             </p>
-            <h3 className="mt-2 font-[var(--font-serif)] text-3xl font-normal">
+            <h3 className="mt-2 font-serif text-3xl font-normal">
               Cảm Ơn Bạn Đã Chọn CACAO
             </h3>
             <p className="mt-3 text-sm leading-relaxed text-white/70">
@@ -114,7 +115,7 @@ export function CartDrawer() {
             <div className="flex h-14 w-14 items-center justify-center rounded-full border border-white/10 bg-white/[0.03] text-white/40">
               <ShoppingBag className="h-6 w-6" strokeWidth={1.3} />
             </div>
-            <h3 className="mt-5 font-[var(--font-serif)] text-2xl font-normal">
+            <h3 className="mt-5 font-serif text-2xl font-normal">
               Giỏ Hàng Của Bạn Đang Trống
             </h3>
             <p className="mt-2 text-xs leading-relaxed text-white/60">
@@ -148,7 +149,7 @@ export function CartDrawer() {
                   <div className="flex flex-1 flex-col justify-between">
                     <div>
                       <div className="flex items-start justify-between gap-2">
-                        <h4 className="font-[var(--font-serif)] text-lg leading-tight text-[#F7F3EC]">
+                        <h4 className="font-serif text-lg leading-tight text-[#F7F3EC]">
                           {item.name}
                         </h4>
                         <button
@@ -190,7 +191,7 @@ export function CartDrawer() {
                           <Plus className="h-3 w-3" />
                         </button>
                       </div>
-                      <span className="font-[var(--font-serif)] text-lg text-[#E6CFA3]">
+                      <span className="font-serif text-lg text-[#E6CFA3]">
                         {formatVND(item.price * item.quantity)}
                       </span>
                     </div>
@@ -252,7 +253,7 @@ export function CartDrawer() {
                 </div>
                 <div className="flex justify-between border-t border-white/10 pt-2.5 text-sm font-medium text-[#F7F3EC]">
                   <span>Tổng thanh toán</span>
-                  <span className="font-[var(--font-serif)] text-xl text-[#E6CFA3]">
+                  <span className="font-serif text-xl text-[#E6CFA3]">
                     {formatVND(total)}
                   </span>
                 </div>
