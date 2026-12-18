@@ -7,6 +7,7 @@ import {
   createCakeSideTextures,
   createFrostingTopBump,
   createMarbleTexture,
+  createGoldPlaqueTexture,
 } from './ProceduralCakeTextures';
 import {
   Strawberry3D,
@@ -17,22 +18,256 @@ import {
 
 function createSoftTierGeometry(radius: number, height: number): THREE.LatheGeometry {
   const pts: THREE.Vector2[] = [];
-  const bevel = 0.065;
+  const bevel = 0.068;
   const halfH = height / 2;
 
   pts.push(new THREE.Vector2(0.001, -halfH));
   pts.push(new THREE.Vector2(radius - bevel * 0.6, -halfH));
   pts.push(new THREE.Vector2(radius, -halfH + bevel * 0.5));
-  // Subtle organic hand-frosted waist curve
-  pts.push(new THREE.Vector2(radius + 0.012, 0));
+  pts.push(new THREE.Vector2(radius + 0.013, 0));
   pts.push(new THREE.Vector2(radius, halfH - bevel));
   pts.push(new THREE.Vector2(radius - bevel * 0.35, halfH - bevel * 0.25));
   pts.push(new THREE.Vector2(radius - bevel, halfH));
   pts.push(new THREE.Vector2(0.001, halfH));
 
-  const geo = new THREE.LatheGeometry(pts, 64);
+  const geo = new THREE.LatheGeometry(pts, 72);
   geo.computeVertexNormals();
   return geo;
+}
+
+/** Sculpted multi-petal buttercream rose for couture finishing */
+function ButtercreamRose3D({
+  position,
+  rotation = [0, 0, 0],
+  color,
+  scale = 1,
+}: {
+  position: [number, number, number];
+  rotation?: [number, number, number];
+  color: string;
+  scale?: number;
+}) {
+  return (
+    <group position={position} rotation={rotation} scale={scale}>
+      {/* Inner tight bud */}
+      <mesh position={[0, 0.055, 0]} castShadow>
+        <coneGeometry args={[0.045, 0.09, 10]} />
+        <meshPhysicalMaterial color={color} roughness={0.42} sheen={0.6} sheenColor="#ffffff" />
+      </mesh>
+      {/* Inner petal ring */}
+      {[0, 1, 2, 3, 4].map((i) => {
+        const a = (i / 5) * Math.PI * 2;
+        return (
+          <mesh
+            key={`in-${i}`}
+            position={[Math.cos(a) * 0.045, 0.05, Math.sin(a) * 0.045]}
+            rotation={[0.38, -a + Math.PI / 2, 0.22]}
+            scale={[0.058, 0.072, 0.018]}
+            castShadow
+          >
+            <sphereGeometry args={[1, 10, 8]} />
+            <meshPhysicalMaterial color={color} roughness={0.44} sheen={0.65} sheenColor="#fff7f0" />
+          </mesh>
+        );
+      })}
+      {/* Outer blooming petals */}
+      {[0, 1, 2, 3, 4, 5, 6].map((i) => {
+        const a = (i / 7) * Math.PI * 2 + 0.35;
+        return (
+          <mesh
+            key={`out-${i}`}
+            position={[Math.cos(a) * 0.088, 0.04, Math.sin(a) * 0.088]}
+            rotation={[0.58, -a + Math.PI / 2, 0.16]}
+            scale={[0.075, 0.085, 0.018]}
+            castShadow
+          >
+            <sphereGeometry args={[1, 10, 8]} />
+            <meshPhysicalMaterial color={color} roughness={0.46} sheen={0.65} sheenColor="#fff7f0" />
+          </mesh>
+        );
+      })}
+    </group>
+  );
+}
+
+/** Fresh mint leaf sprigs tucking into the berry crown */
+function MintLeaf3D({
+  position,
+  rotation,
+  scale = 1,
+}: {
+  position: [number, number, number];
+  rotation: [number, number, number];
+  scale?: number;
+}) {
+  return (
+    <group position={position} rotation={rotation} scale={scale}>
+      <mesh scale={[0.075, 0.012, 0.16]} castShadow>
+        <sphereGeometry args={[1, 10, 8]} />
+        <meshPhysicalMaterial
+          color="#265c29"
+          roughness={0.48}
+          sheen={0.5}
+          sheenColor="#6da665"
+          clearcoat={0.25}
+        />
+      </mesh>
+      <mesh position={[0.055, 0.005, -0.04]} rotation={[0, 0.55, 0.12]} scale={[0.055, 0.01, 0.12]}>
+        <sphereGeometry args={[1, 8, 6]} />
+        <meshPhysicalMaterial color="#2f6b32" roughness={0.5} clearcoat={0.22} />
+      </mesh>
+    </group>
+  );
+}
+
+/** Sculpted tempered chocolate wave sail rising behind the berry crown */
+function ChocolateSail3D({
+  position,
+  rotation,
+  color,
+  scale = 1,
+}: {
+  position: [number, number, number];
+  rotation: [number, number, number];
+  color: string;
+  scale?: number;
+}) {
+  const geo = useMemo(() => {
+    const shape = new THREE.Shape();
+    shape.moveTo(0, 0);
+    shape.bezierCurveTo(0.24, 0.12, 0.34, 0.52, 0.12, 0.92);
+    shape.bezierCurveTo(-0.04, 0.78, -0.18, 0.42, -0.14, 0);
+    shape.closePath();
+
+    const extruded = new THREE.ExtrudeGeometry(shape, {
+      depth: 0.014,
+      bevelEnabled: true,
+      bevelThickness: 0.005,
+      bevelSize: 0.005,
+      bevelSegments: 2,
+      curveSegments: 16,
+    });
+    // Subtle graceful curl across sail width
+    const pos = extruded.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i);
+      const y = pos.getY(i);
+      const z = pos.getZ(i);
+      pos.setZ(i, z + Math.sin(y * 3.1) * 0.07 + x * x * 0.45);
+    }
+    extruded.computeVertexNormals();
+    return extruded;
+  }, []);
+
+  useEffect(() => {
+    return () => geo.dispose();
+  }, [geo]);
+
+  return (
+    <mesh geometry={geo} position={position} rotation={rotation} scale={scale} castShadow>
+      <meshPhysicalMaterial
+        color={color}
+        roughness={0.14}
+        metalness={0.08}
+        clearcoat={0.95}
+        clearcoatRoughness={0.09}
+      />
+    </mesh>
+  );
+}
+
+/** Signature burgundy satin ribbon wrapped around base tier with sculpted bow (Tiệm Bánh CACAO hallmark) */
+function SignatureWaistRibbon3D({
+  radius,
+  y,
+  color = '#7c0f22',
+}: {
+  radius: number;
+  y: number;
+  color?: string;
+}) {
+  const bowGeo = useMemo(() => {
+    const curve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 0, 0),
+      new THREE.Vector3(0.22, 0.11, 0.12),
+      new THREE.Vector3(0.32, 0.0, 0.08),
+      new THREE.Vector3(0.18, -0.09, 0.05),
+      new THREE.Vector3(0, 0, 0),
+    ]);
+    return new THREE.TubeGeometry(curve, 24, 0.036, 8, false);
+  }, []);
+
+  useEffect(() => {
+    return () => bowGeo.dispose();
+  }, [bowGeo]);
+
+  return (
+    <group position={[0, y, 0]}>
+      {/* Satin band hugging lower tier */}
+      <mesh>
+        <cylinderGeometry args={[radius + 0.022, radius + 0.024, 0.13, 64, 1, true]} />
+        <meshPhysicalMaterial
+          color={color}
+          roughness={0.26}
+          metalness={0.12}
+          sheen={1.0}
+          sheenRoughness={0.25}
+          sheenColor="#ff6580"
+          clearcoat={0.45}
+          side={THREE.DoubleSide}
+        />
+      </mesh>
+      {/* Thin gold trim borders along ribbon band */}
+      <mesh position={[0, 0.062, 0]} rotation={[Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[radius + 0.025, 0.005, 8, 72]} />
+        <meshStandardMaterial color="#e0bc72" metalness={0.95} roughness={0.18} />
+      </mesh>
+      <mesh position={[0, -0.062, 0]} rotation={[Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[radius + 0.025, 0.005, 8, 72]} />
+        <meshStandardMaterial color="#e0bc72" metalness={0.95} roughness={0.18} />
+      </mesh>
+
+      {/* Sculpted front bow */}
+      <group position={[0, 0, radius + 0.025]}>
+        <mesh castShadow>
+          <sphereGeometry args={[0.058, 12, 10]} />
+          <meshPhysicalMaterial color={color} roughness={0.25} sheen={1} sheenColor="#ff6580" />
+        </mesh>
+        <mesh geometry={bowGeo} scale={[1, 0.85, 0.7]} castShadow>
+          <meshPhysicalMaterial color={color} roughness={0.24} sheen={1} sheenColor="#ff6580" clearcoat={0.4} />
+        </mesh>
+        <mesh geometry={bowGeo} scale={[-1, 0.85, 0.7]} castShadow>
+          <meshPhysicalMaterial color={color} roughness={0.24} sheen={1} sheenColor="#ff6580" clearcoat={0.4} />
+        </mesh>
+        {/* Two flowing ribbon tails */}
+        <mesh position={[-0.08, -0.17, 0.04]} rotation={[0.15, 0, -0.26]} castShadow>
+          <boxGeometry args={[0.065, 0.3, 0.01]} />
+          <meshPhysicalMaterial color={color} roughness={0.26} sheen={1} sheenColor="#ff6580" />
+        </mesh>
+        <mesh position={[0.08, -0.19, 0.04]} rotation={[0.18, 0, 0.24]} castShadow>
+          <boxGeometry args={[0.065, 0.34, 0.01]} />
+          <meshPhysicalMaterial color={color} roughness={0.26} sheen={1} sheenColor="#ff6580" />
+        </mesh>
+      </group>
+    </group>
+  );
+}
+
+/** Small brushed-gold shop plaque reading "TIỆM BÁNH CACAO · 0975 756 413" */
+function GoldShopPlaque3D({ position }: { position: [number, number, number] }) {
+  const tex = useMemo(() => createGoldPlaqueTexture(), []);
+  useEffect(() => () => tex.dispose(), [tex]);
+
+  return (
+    <mesh position={position} rotation={[-0.22, -0.28, 0]} castShadow>
+      <boxGeometry args={[0.38, 0.19, 0.016]} />
+      <meshStandardMaterial
+        map={tex}
+        metalness={0.85}
+        roughness={0.22}
+      />
+    </mesh>
+  );
 }
 
 function Macaron3D({
@@ -48,43 +283,17 @@ function Macaron3D({
 }) {
   return (
     <group position={position} rotation={rotation} scale={scale}>
-      {/* Bottom shell */}
       <mesh position={[0, -0.055, 0]} scale={[1, 0.44, 1]} castShadow>
         <sphereGeometry args={[0.17, 20, 12]} />
-        <meshPhysicalMaterial color={color} roughness={0.34} clearcoat={0.25} />
+        <meshPhysicalMaterial color={color} roughness={0.3} clearcoat={0.35} />
       </mesh>
-      {/* Cream ganache filling */}
       <mesh position={[0, 0, 0]}>
         <cylinderGeometry args={[0.155, 0.155, 0.048, 20]} />
         <meshStandardMaterial color="#f5ebd9" roughness={0.55} />
       </mesh>
-      {/* Top shell */}
       <mesh position={[0, 0.055, 0]} scale={[1, 0.44, 1]} castShadow>
         <sphereGeometry args={[0.17, 20, 12]} />
-        <meshPhysicalMaterial color={color} roughness={0.32} clearcoat={0.3} />
-      </mesh>
-    </group>
-  );
-}
-
-function PipedRosette({
-  position,
-  color,
-  scale = 1,
-}: {
-  position: [number, number, number];
-  color: string;
-  scale?: number;
-}) {
-  return (
-    <group position={position} scale={scale}>
-      <mesh position={[0, 0.02, 0]} castShadow>
-        <torusGeometry args={[0.055, 0.026, 8, 14]} />
-        <meshStandardMaterial color={color} roughness={0.48} />
-      </mesh>
-      <mesh position={[0, 0.052, 0]} castShadow>
-        <coneGeometry args={[0.048, 0.075, 8]} />
-        <meshStandardMaterial color={color} roughness={0.45} />
+        <meshPhysicalMaterial color={color} roughness={0.28} clearcoat={0.38} />
       </mesh>
     </group>
   );
@@ -104,13 +313,13 @@ function DripRing({
   seed: number;
 }) {
   const drips = useMemo(() => {
-    const count = Math.round(radius * 26);
+    const count = Math.round(radius * 28);
     const items: { angle: number; length: number; thickness: number }[] = [];
     for (let i = 0; i < count; i++) {
       const a = (i / count) * Math.PI * 2;
       const hash = Math.abs(Math.sin(i * 12.9898 + seed * 78.233) * 43758.5453) % 1;
-      const len = 0.12 + hash * 0.42;
-      const thick = 0.022 + (hash * 0.015);
+      const len = 0.1 + hash * 0.44;
+      const thick = 0.02 + hash * 0.015;
       items.push({ angle: a, length: len, thickness: thick });
     }
     return items;
@@ -118,28 +327,25 @@ function DripRing({
 
   return (
     <group>
-      {/* Top glossy glaze cap */}
       <mesh position={[0, topY + 0.008, 0]} receiveShadow>
-        <cylinderGeometry args={[radius - 0.025, radius + 0.012, 0.036, 56]} />
+        <cylinderGeometry args={[radius - 0.025, radius + 0.012, 0.036, 64]} />
         <meshPhysicalMaterial
           color={color}
           roughness={roughness}
           metalness={0.04}
           clearcoat={1}
-          clearcoatRoughness={0.07}
+          clearcoatRoughness={0.06}
         />
       </mesh>
-      {/* Smooth rim lip */}
       <mesh position={[0, topY - 0.004, 0]} rotation={[Math.PI / 2, 0, 0]}>
-        <torusGeometry args={[radius + 0.005, 0.028, 12, 56]} />
+        <torusGeometry args={[radius + 0.005, 0.028, 12, 64]} />
         <meshPhysicalMaterial
           color={color}
           roughness={roughness}
           clearcoat={1}
-          clearcoatRoughness={0.07}
+          clearcoatRoughness={0.06}
         />
       </mesh>
-      {/* Organic teardrops */}
       {drips.map((d, idx) => {
         const x = Math.cos(d.angle) * (radius + 0.016);
         const z = Math.sin(d.angle) * (radius + 0.016);
@@ -151,7 +357,7 @@ function DripRing({
                 color={color}
                 roughness={roughness}
                 clearcoat={1}
-                clearcoatRoughness={0.07}
+                clearcoatRoughness={0.06}
               />
             </mesh>
             <mesh position={[0, -d.length * 0.5, 0]}>
@@ -160,7 +366,7 @@ function DripRing({
                 color={color}
                 roughness={roughness}
                 clearcoat={1}
-                clearcoatRoughness={0.07}
+                clearcoatRoughness={0.06}
               />
             </mesh>
           </group>
@@ -176,17 +382,17 @@ function PedestalStand({ style }: { style: 'marble' | 'obsidian' | 'brass' }) {
   const standGeo = useMemo(() => {
     const pts = [
       new THREE.Vector2(0.001, -0.58),
-      new THREE.Vector2(0.76, -0.58),
-      new THREE.Vector2(0.72, -0.5),
+      new THREE.Vector2(0.78, -0.58),
+      new THREE.Vector2(0.74, -0.49),
       new THREE.Vector2(0.36, -0.4),
       new THREE.Vector2(0.24, -0.22),
-      new THREE.Vector2(0.3, -0.09),
-      new THREE.Vector2(1.58, -0.06),
-      new THREE.Vector2(1.62, 0.0),
-      new THREE.Vector2(1.56, 0.02),
+      new THREE.Vector2(0.32, -0.09),
+      new THREE.Vector2(1.6, -0.06),
+      new THREE.Vector2(1.65, 0.0),
+      new THREE.Vector2(1.58, 0.02),
       new THREE.Vector2(0.001, 0.02),
     ];
-    const geo = new THREE.LatheGeometry(pts, 64);
+    const geo = new THREE.LatheGeometry(pts, 72);
     geo.computeVertexNormals();
     return geo;
   }, []);
@@ -204,32 +410,36 @@ function PedestalStand({ style }: { style: 'marble' | 'obsidian' | 'brass' }) {
         {style === 'marble' ? (
           <meshPhysicalMaterial
             map={marbleTex}
-            roughness={0.22}
+            roughness={0.2}
             metalness={0.04}
-            clearcoat={0.55}
-            clearcoatRoughness={0.18}
+            clearcoat={0.65}
+            clearcoatRoughness={0.15}
           />
         ) : style === 'brass' ? (
           <meshPhysicalMaterial
             color="#b68f4c"
-            roughness={0.24}
-            metalness={0.88}
-            clearcoat={0.35}
+            roughness={0.22}
+            metalness={0.9}
+            clearcoat={0.4}
           />
         ) : (
           <meshPhysicalMaterial
-            color="#12141c"
-            roughness={0.22}
-            metalness={0.25}
-            clearcoat={0.6}
-            clearcoatRoughness={0.18}
+            color="#11131b"
+            roughness={0.18}
+            metalness={0.28}
+            clearcoat={0.72}
+            clearcoatRoughness={0.14}
           />
         )}
       </mesh>
-      {/* Champagne-gold rim collar around platter edge */}
+      {/* Brushed champagne-gold trim rings */}
       <mesh position={[0, -0.015, 0]} rotation={[Math.PI / 2, 0, 0]}>
-        <torusGeometry args={[1.6, 0.018, 12, 72]} />
-        <meshStandardMaterial color="#d4af6a" metalness={0.92} roughness={0.2} />
+        <torusGeometry args={[1.63, 0.018, 12, 80]} />
+        <meshStandardMaterial color="#dfb96e" metalness={0.95} roughness={0.18} />
+      </mesh>
+      <mesh position={[0, -0.53, 0]} rotation={[Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[0.76, 0.012, 10, 64]} />
+        <meshStandardMaterial color="#d4af6a" metalness={0.94} roughness={0.22} />
       </mesh>
     </group>
   );
@@ -296,7 +506,7 @@ export function RealisticCake3D({
     ];
   }, [config.tiers]);
 
-  const { map: sideMap, bumpMap: sideBump } = useMemo(
+  const { map: sideMap, bumpMap: sideBump, roughnessMap: sideRough } = useMemo(
     () =>
       createCakeSideTextures(
         config.frostingColor,
@@ -318,22 +528,20 @@ export function RealisticCake3D({
     return () => {
       sideMap.dispose();
       sideBump.dispose();
+      sideRough.dispose();
     };
-  }, [sideMap, sideBump]);
+  }, [sideMap, sideBump, sideRough]);
 
   useEffect(() => {
-    return () => {
-      topBump.dispose();
-    };
+    return () => topBump.dispose();
   }, [topBump]);
 
   useEffect(() => {
-    return () => {
-      tierGeos.forEach((g) => g.dispose());
-    };
+    return () => tierGeos.forEach((g) => g.dispose());
   }, [tierGeos]);
 
   const topTier = tiers[tiers.length - 1];
+  const baseTier = tiers[0];
 
   // Top berry crown + cascading fruit arrangement
   const crownItems = useMemo(() => {
@@ -357,8 +565,7 @@ export function RealisticCake3D({
     };
     const pool = paletteByStyle[config.berryStyle];
 
-    // Outer crown ring
-    const outerCount = 11;
+    const outerCount = 12;
     for (let i = 0; i < outerCount; i++) {
       const a = (i / outerCount) * Math.PI * 2;
       const kind = pool[i % pool.length];
@@ -370,28 +577,25 @@ export function RealisticCake3D({
         scale: kind === 'blueberry' ? 0.34 : kind === 'strawberry' ? 0.36 : 0.32,
       });
     }
-    // Inner elevated peak
     for (let i = 0; i < 6; i++) {
       const a = (i / 6) * Math.PI * 2 + 0.3;
       const kind = pool[(i + 1) % pool.length];
       list.push({
         kind,
-        pos: [Math.cos(a) * (r * 0.35), y + 0.16, Math.sin(a) * (r * 0.35)],
+        pos: [Math.cos(a) * (r * 0.35), y + 0.17, Math.sin(a) * (r * 0.35)],
         rot: [0.22, a, -0.18],
         scale: kind === 'strawberry' ? 0.38 : 0.31,
       });
     }
-    // Center hero berry
     list.push({
       kind: pool[0],
-      pos: [0, y + 0.24, 0],
+      pos: [0, y + 0.25, 0],
       rot: [0.15, 0.4, -0.12],
       scale: 0.42,
     });
 
-    // Asymmetric couture cascade down the front-right face across tiers
     tiers.slice(0, -1).forEach((tier, ti) => {
-      const ledgeR = tier.radius - 0.14;
+      const ledgeR = tier.radius - 0.13;
       const baseAngle = 0.55 + ti * 0.32;
       for (let j = 0; j < 6; j++) {
         const a = baseAngle + (j - 2.5) * 0.24;
@@ -408,38 +612,81 @@ export function RealisticCake3D({
     return list;
   }, [tiers, topTier, config.berryStyle]);
 
+  // Iridescent sugar pearls scattered tastefully across tier walls
+  const sugarPearls = useMemo(() => {
+    const arr: { pos: [number, number, number]; r: number }[] = [];
+    tiers.forEach((tier, ti) => {
+      const count = 14 - ti * 2;
+      for (let i = 0; i < count; i++) {
+        const a = (i / count) * Math.PI * 2 + ti * 0.55;
+        const yOff = ((i % 3) - 1) * (tier.height * 0.22);
+        arr.push({
+          pos: [
+            Math.cos(a) * (tier.radius + 0.015),
+            tier.centerY + yOff,
+            Math.sin(a) * (tier.radius + 0.015),
+          ],
+          r: i % 2 === 0 ? 0.026 : 0.018,
+        });
+      }
+    });
+    return arr;
+  }, [tiers]);
+
   // Gold leaf accents
   const goldShards = useMemo(() => {
     return tiers.flatMap((tier, ti) =>
-      [0, 1, 2, 3].map((k) => {
-        const a = 0.25 + k * 1.48 + ti * 0.65;
+      [0, 1, 2, 3, 4].map((k) => {
+        const a = 0.2 + k * 1.25 + ti * 0.65;
         return {
           pos: [
-            Math.cos(a) * (tier.radius + 0.018),
-            tier.centerY + (k % 2 === 0 ? 0.12 : -0.09),
-            Math.sin(a) * (tier.radius + 0.018),
+            Math.cos(a) * (tier.radius + 0.019),
+            tier.centerY + (k % 2 === 0 ? 0.13 : -0.09),
+            Math.sin(a) * (tier.radius + 0.019),
           ] as [number, number, number],
-          rot: [0, -a + Math.PI / 2, (k - 1.5) * 0.35] as [number, number, number],
+          rot: [0, -a + Math.PI / 2, (k - 2) * 0.35] as [number, number, number],
           scale: 0.08 + (k % 2) * 0.045,
         };
       })
     );
   }, [tiers]);
 
-  // Gentle studio turntable motion
   useFrame((_, delta) => {
     if (!rootRef.current || reducedMotion) return;
     if (autoRotate) {
-      rootRef.current.rotation.y += delta * 0.24;
+      rootRef.current.rotation.y += delta * 0.22;
     }
   });
 
-  // Shift whole cake vertically so it stays centered regardless of 1, 2, or 3 tiers
   const verticalCenterOffset = config.tiers === 1 ? 0.42 : config.tiers === 2 ? 0.18 : 0.0;
+  const roseColor =
+    config.berryStyle === 'rose-raspberry'
+      ? '#f3c3cc'
+      : config.berryStyle === 'dark-noir'
+      ? '#4a2b25'
+      : config.frostingColor;
+  const sailColor =
+    config.berryStyle === 'dark-noir'
+      ? '#1d100d'
+      : config.berryStyle === 'rose-raspberry'
+      ? '#e8a8b5'
+      : config.berryStyle === 'pistachio-gold'
+      ? '#3d281a'
+      : '#2c1712';
 
   return (
     <group ref={rootRef} position={[0, verticalCenterOffset, 0]}>
       <PedestalStand style={config.pedestalStyle} />
+
+      {/* Signature Tiệm Bánh CACAO burgundy satin waist ribbon with front bow */}
+      <SignatureWaistRibbon3D
+        radius={baseTier.radius}
+        y={baseTier.bottomY + 0.14}
+        color={config.berryStyle === 'pistachio-gold' ? '#6d1627' : '#851025'}
+      />
+
+      {/* Signature brushed gold shop tag on pedestal ledge */}
+      <GoldShopPlaque3D position={[-0.78, baseTier.bottomY + 0.09, baseTier.radius + 0.06]} />
 
       {/* Cake Tiers */}
       {tiers.map((tier, idx) => (
@@ -453,48 +700,47 @@ export function RealisticCake3D({
             <meshPhysicalMaterial
               map={sideMap}
               bumpMap={sideBump}
-              bumpScale={config.semiNaked ? 0.032 : 0.016}
-              roughness={config.semiNaked ? 0.56 : 0.38}
+              bumpScale={config.semiNaked ? 0.036 : 0.022}
+              roughnessMap={sideRough}
+              roughness={config.semiNaked ? 0.72 : 0.42}
               metalness={0.02}
-              sheen={0.45}
+              sheen={0.5}
               sheenColor="#fff7eb"
-              sheenRoughness={0.6}
-              clearcoat={config.semiNaked ? 0.08 : 0.26}
-              clearcoatRoughness={0.35}
+              sheenRoughness={0.55}
+              clearcoat={config.semiNaked ? 0.08 : 0.28}
+              clearcoatRoughness={0.3}
             />
           </mesh>
 
-          {/* Top cream spiral cap */}
           <mesh position={[0, tier.topY + 0.002, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-            <circleGeometry args={[tier.radius - 0.05, 48]} />
+            <circleGeometry args={[tier.radius - 0.05, 56]} />
             <meshStandardMaterial
               color={config.frostingColor}
               bumpMap={topBump}
-              bumpScale={0.018}
-              roughness={0.48}
+              bumpScale={0.02}
+              roughness={0.46}
             />
           </mesh>
 
-          {/* Piped buttercream pearl trim at tier base */}
-          {Array.from({ length: Math.round(tier.radius * 22) }).map((_, bi, arr) => {
+          {/* Piped pearl border along tier seam */}
+          {Array.from({ length: Math.round(tier.radius * 24) }).map((_, bi, arr) => {
             const a = (bi / arr.length) * Math.PI * 2;
             return (
               <mesh
                 key={bi}
                 position={[
-                  Math.cos(a) * (tier.radius + 0.01),
+                  Math.cos(a) * (tier.radius + 0.012),
                   tier.bottomY + 0.042,
-                  Math.sin(a) * (tier.radius + 0.01),
+                  Math.sin(a) * (tier.radius + 0.012),
                 ]}
                 scale={[1, 0.85, 1]}
               >
-                <sphereGeometry args={[0.048, 10, 8]} />
-                <meshStandardMaterial color={config.frostingColor} roughness={0.46} />
+                <sphereGeometry args={[0.045, 10, 8]} />
+                <meshStandardMaterial color={config.frostingColor} roughness={0.44} />
               </mesh>
             );
           })}
 
-          {/* Glossy Drip Glaze */}
           {config.hasDrip && (
             <DripRing
               radius={tier.radius}
@@ -507,18 +753,74 @@ export function RealisticCake3D({
         </group>
       ))}
 
-      {/* Sculpted Piped Rosettes on top & tier ledges */}
-      {[0, 1, 2, 3, 4, 5].map((i) => {
-        const a = (i / 6) * Math.PI * 2 + 0.25;
+      {/* Iridescent Sugar Pearls */}
+      {sugarPearls.map((p, i) => (
+        <mesh key={`pearl-${i}`} position={p.pos}>
+          <sphereGeometry args={[p.r, 10, 8]} />
+          <meshPhysicalMaterial
+            color="#fff9f0"
+            roughness={0.12}
+            metalness={0.15}
+            clearcoat={1}
+            iridescence={0.85}
+            iridescenceIOR={1.35}
+          />
+        </mesh>
+      ))}
+
+      {/* Sculpted Buttercream Roses framing the crown & tier ledges */}
+      {[0, 1, 2, 3].map((i) => {
+        const a = (i / 4) * Math.PI * 2 + 0.45;
         return (
-          <PipedRosette
-            key={`ros-${i}`}
+          <ButtercreamRose3D
+            key={`rose-top-${i}`}
             position={[
-              Math.cos(a) * (topTier.radius - 0.14),
+              Math.cos(a) * (topTier.radius - 0.13),
               topTier.topY + 0.025,
-              Math.sin(a) * (topTier.radius - 0.14),
+              Math.sin(a) * (topTier.radius - 0.13),
             ]}
-            color={config.frostingColor}
+            rotation={[0.2 * Math.sin(a), -a, -0.2 * Math.cos(a)]}
+            color={roseColor}
+            scale={1.08}
+          />
+        );
+      })}
+      {tiers.length >= 2 && (
+        <ButtercreamRose3D
+          position={[tiers[0].radius - 0.16, tiers[0].topY + 0.03, 0.56]}
+          rotation={[0.25, 0.6, -0.15]}
+          color={roseColor}
+          scale={1.2}
+        />
+      )}
+
+      {/* Sculpted Tempered Chocolate Sails rising elegantly behind the crown */}
+      <ChocolateSail3D
+        position={[-0.12, topTier.topY + 0.02, -0.18]}
+        rotation={[0.08, 0.32, -0.12]}
+        color={sailColor}
+        scale={0.78}
+      />
+      <ChocolateSail3D
+        position={[0.16, topTier.topY + 0.02, -0.22]}
+        rotation={[0.12, -0.55, 0.18]}
+        color={sailColor}
+        scale={0.62}
+      />
+
+      {/* Fresh Mint Leaves tucked around the fruit crown */}
+      {[0, 1, 2, 3, 4].map((i) => {
+        const a = (i / 5) * Math.PI * 2 + 0.18;
+        return (
+          <MintLeaf3D
+            key={`mint-${i}`}
+            position={[
+              Math.cos(a) * (topTier.radius * 0.72),
+              topTier.topY + 0.1,
+              Math.sin(a) * (topTier.radius * 0.72),
+            ]}
+            rotation={[0.25, -a, 0.2]}
+            scale={1.05}
           />
         );
       })}
@@ -578,19 +880,19 @@ export function RealisticCake3D({
           >
             <dodecahedronGeometry args={[1, 0]} />
             <meshStandardMaterial
-              color="#ebc25d"
+              color="#f2c861"
               metalness={0.98}
-              roughness={0.14}
-              emissive="#4a3106"
-              emissiveIntensity={0.25}
+              roughness={0.12}
+              emissive="#543807"
+              emissiveIntensity={0.3}
             />
           </mesh>
         ))}
 
-      {/* Pistachio crushed crown garnish */}
+      {/* Crushed Pistachio Garnish */}
       {config.berryStyle === 'pistachio-gold' &&
-        Array.from({ length: 28 }).map((_, i) => {
-          const a = (i / 28) * Math.PI * 2;
+        Array.from({ length: 30 }).map((_, i) => {
+          const a = (i / 30) * Math.PI * 2;
           const r = topTier.radius * (0.72 + (i % 3) * 0.08);
           return (
             <mesh
@@ -614,31 +916,34 @@ export function CakeStudioLighting({
 }) {
   const palette = {
     noir: {
-      ambient: 0.42,
+      ambient: 0.45,
       keyColor: '#fff4e3',
-      keyIntensity: 2.3,
+      keyIntensity: 2.5,
       rimColor: '#ffb7c5',
-      rimIntensity: 1.85,
+      rimIntensity: 2.0,
       fillColor: '#9ab4ff',
-      fillIntensity: 0.85,
+      fillIntensity: 0.9,
+      ringGlow: '#c8a464',
     },
     candlelight: {
-      ambient: 0.38,
+      ambient: 0.4,
       keyColor: '#ffd296',
-      keyIntensity: 2.6,
+      keyIntensity: 2.8,
       rimColor: '#ff7d6b',
-      rimIntensity: 2.0,
+      rimIntensity: 2.1,
       fillColor: '#c98842',
-      fillIntensity: 0.9,
+      fillIntensity: 0.95,
+      ringGlow: '#e89d54',
     },
     gallery: {
-      ambient: 0.68,
+      ambient: 0.72,
       keyColor: '#ffffff',
-      keyIntensity: 2.4,
+      keyIntensity: 2.5,
       rimColor: '#f5e7cf',
-      rimIntensity: 1.5,
+      rimIntensity: 1.6,
       fillColor: '#dce6ff',
-      fillIntensity: 1.1,
+      fillIntensity: 1.15,
+      ringGlow: '#e6cfa3',
     },
   }[mood];
 
@@ -646,7 +951,7 @@ export function CakeStudioLighting({
     <>
       <ambientLight intensity={palette.ambient} />
       <directionalLight
-        position={[4.5, 6.5, 5.5]}
+        position={[4.5, 6.8, 5.5]}
         intensity={palette.keyIntensity}
         color={palette.keyColor}
         castShadow
@@ -654,7 +959,7 @@ export function CakeStudioLighting({
         shadow-mapSize-height={1024}
       />
       <directionalLight
-        position={[-5.5, 3.5, -4.5]}
+        position={[-5.5, 3.8, -4.5]}
         intensity={palette.rimIntensity}
         color={palette.rimColor}
       />
@@ -663,11 +968,12 @@ export function CakeStudioLighting({
         intensity={palette.fillIntensity}
         color={palette.fillColor}
       />
+      <pointLight position={[0, -1.2, 2.2]} intensity={0.85} color="#ffdba1" distance={6} />
 
       <Environment resolution={128} frames={1}>
         <Lightformer
           form="rect"
-          intensity={2.4}
+          intensity={2.7}
           color={palette.keyColor}
           position={[5, 5, 5]}
           scale={[6, 8, 1]}
@@ -675,7 +981,7 @@ export function CakeStudioLighting({
         />
         <Lightformer
           form="rect"
-          intensity={1.7}
+          intensity={1.9}
           color={palette.rimColor}
           position={[-6, 3, -3]}
           scale={[5, 6, 1]}
@@ -683,7 +989,7 @@ export function CakeStudioLighting({
         />
         <Lightformer
           form="ring"
-          intensity={1.3}
+          intensity={1.6}
           color="#f7dca8"
           position={[0, 7, 0]}
           rotation={[Math.PI / 2, 0, 0]}
@@ -693,47 +999,47 @@ export function CakeStudioLighting({
 
       <ContactShadows
         position={[0, -1.75, 0]}
-        opacity={0.62}
+        opacity={0.65}
         scale={7.8}
         blur={2.4}
         far={4}
         color="#030408"
       />
 
-      {/* Bục triển lãm tròn viền vàng đồng & hạt ánh sáng vàng nhẹ */}
+      {/* Bục triển lãm đa tầng bằng obsidian bóng gương & vòng sáng vàng đồng */}
       <group position={[0, -1.78, 0]}>
         <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-          <circleGeometry args={[2.55, 72]} />
+          <circleGeometry args={[2.65, 80]} />
           <meshPhysicalMaterial
             color="#0b0e18"
-            roughness={0.22}
-            metalness={0.35}
-            clearcoat={0.75}
-            clearcoatRoughness={0.16}
-          />
-        </mesh>
-        <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 0.008, 0]}>
-          <torusGeometry args={[2.55, 0.014, 12, 96]} />
-          <meshStandardMaterial
-            color="#d8b26e"
-            metalness={0.95}
             roughness={0.18}
-            emissive="#573d11"
-            emissiveIntensity={0.35}
+            metalness={0.38}
+            clearcoat={0.85}
+            clearcoatRoughness={0.14}
           />
         </mesh>
-        <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 0.004, 0]}>
-          <torusGeometry args={[1.92, 0.008, 8, 96]} />
-          <meshStandardMaterial color="#c8a464" metalness={0.9} roughness={0.25} />
+        <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 0.01, 0]}>
+          <torusGeometry args={[2.65, 0.016, 12, 96]} />
+          <meshStandardMaterial
+            color={palette.ringGlow}
+            metalness={0.96}
+            roughness={0.16}
+            emissive={palette.ringGlow}
+            emissiveIntensity={0.45}
+          />
+        </mesh>
+        <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 0.005, 0]}>
+          <torusGeometry args={[1.98, 0.008, 8, 96]} />
+          <meshStandardMaterial color="#d4af6a" metalness={0.92} roughness={0.22} />
         </mesh>
       </group>
 
       <Sparkles
-        count={34}
-        scale={[4.8, 3.6, 4.8]}
-        position={[0, 0.25, 0]}
-        size={2.1}
-        speed={0.28}
+        count={36}
+        scale={[5.0, 3.8, 5.0]}
+        position={[0, 0.3, 0]}
+        size={2.2}
+        speed={0.26}
         opacity={0.55}
         color="#f2d492"
       />

@@ -239,7 +239,10 @@ export function CartDrawer() {
               </div>
             </div>
 
-            <div className="border-t border-white/10 bg-[#060811] px-6 py-5">
+            <div
+              className="border-t border-white/10 bg-[#060811] px-6 py-5"
+              style={{ paddingBottom: 'max(1.25rem, env(safe-area-inset-bottom))' }}
+            >
               <div className="space-y-2 text-xs text-white/65">
                 <div className="flex justify-between">
                   <span>Tạm tính</span>

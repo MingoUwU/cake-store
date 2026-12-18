@@ -549,52 +549,94 @@ function HeroLayerContent({
   const { viewport } = useThree();
   const halfW = viewport.width * 0.5;
   const halfH = viewport.height * 0.5;
-  const ribbonW = Math.min(0.92, Math.max(0.54, halfW * 0.2));
+  const isMobileViewport = viewport.width < 4.8;
+  const ribbonW = isMobileViewport
+    ? Math.max(0.38, halfW * 0.25)
+    : Math.min(0.92, Math.max(0.54, halfW * 0.2));
 
   // Sweeping asymmetrical haute-couture S-curves framing the hero cake with genuine depth
   const backLeftPts = useMemo<[number, number, number][]>(
-    () => [
-      [-halfW * 1.24, halfH * 1.18, -1.75],
-      [-halfW * 0.72, halfH * 0.58, -1.2],
-      [-halfW * 0.44, halfH * 0.08, -1.55],
-      [-halfW * 0.66, -halfH * 0.44, -1.15],
-      [-halfW * 1.18, -halfH * 1.08, -1.65],
-    ],
-    [halfW, halfH]
+    () =>
+      isMobileViewport
+        ? [
+            [-halfW * 1.18, halfH * 1.08, -1.7],
+            [-halfW * 0.88, halfH * 0.45, -1.2],
+            [-halfW * 0.76, halfH * 0.02, -1.5],
+            [-halfW * 0.92, -halfH * 0.45, -1.2],
+            [-halfW * 1.2, -halfH * 0.98, -1.6],
+          ]
+        : [
+            [-halfW * 1.24, halfH * 1.18, -1.75],
+            [-halfW * 0.72, halfH * 0.58, -1.2],
+            [-halfW * 0.44, halfH * 0.08, -1.55],
+            [-halfW * 0.66, -halfH * 0.44, -1.15],
+            [-halfW * 1.18, -halfH * 1.08, -1.65],
+          ],
+    [halfW, halfH, isMobileViewport]
   );
 
   const backRightPts = useMemo<[number, number, number][]>(
-    () => [
-      [halfW * 1.22, halfH * 1.12, -1.7],
-      [halfW * 0.68, halfH * 0.46, -1.15],
-      [halfW * 0.46, -halfH * 0.06, -1.55],
-      [halfW * 0.72, -halfH * 0.54, -1.2],
-      [halfW * 1.22, -halfH * 1.12, -1.65],
-    ],
-    [halfW, halfH]
+    () =>
+      isMobileViewport
+        ? [
+            [halfW * 1.18, halfH * 1.05, -1.7],
+            [halfW * 0.86, halfH * 0.4, -1.15],
+            [halfW * 0.76, -halfH * 0.05, -1.5],
+            [halfW * 0.92, -halfH * 0.5, -1.2],
+            [halfW * 1.2, -halfH * 1.0, -1.65],
+          ]
+        : [
+            [halfW * 1.22, halfH * 1.12, -1.7],
+            [halfW * 0.68, halfH * 0.46, -1.15],
+            [halfW * 0.46, -halfH * 0.06, -1.55],
+            [halfW * 0.72, -halfH * 0.54, -1.2],
+            [halfW * 1.22, -halfH * 1.12, -1.65],
+          ],
+    [halfW, halfH, isMobileViewport]
   );
 
   const frontLeftPts = useMemo<[number, number, number][]>(
-    () => [
-      [-halfW * 1.16, halfH * 0.88, 0.25],
-      [-halfW * 0.84, halfH * 0.36, 0.92],
-      [-halfW * 0.68, -halfH * 0.08, 0.46],
-      [-halfW * 0.82, -halfH * 0.52, 0.92],
-      [-halfW * 1.14, -halfH * 0.96, 0.3],
-    ],
-    [halfW, halfH]
+    () =>
+      isMobileViewport
+        ? [
+            [-halfW * 1.14, halfH * 0.86, 0.2],
+            [-halfW * 0.96, halfH * 0.34, 0.7],
+            [-halfW * 0.88, -halfH * 0.06, 0.35],
+            [-halfW * 0.98, -halfH * 0.48, 0.72],
+            [-halfW * 1.16, -halfH * 0.9, 0.25],
+          ]
+        : [
+            [-halfW * 1.16, halfH * 0.88, 0.25],
+            [-halfW * 0.84, halfH * 0.36, 0.92],
+            [-halfW * 0.68, -halfH * 0.08, 0.46],
+            [-halfW * 0.82, -halfH * 0.52, 0.92],
+            [-halfW * 1.14, -halfH * 0.96, 0.3],
+          ],
+    [halfW, halfH, isMobileViewport]
   );
 
   const frontRightPts = useMemo<[number, number, number][]>(
-    () => [
-      [halfW * 1.16, halfH * 0.92, 0.28],
-      [halfW * 0.84, halfH * 0.38, 0.88],
-      [halfW * 0.68, -halfH * 0.1, 0.44],
-      [halfW * 0.84, -halfH * 0.54, 0.94],
-      [halfW * 1.16, -halfH * 0.98, 0.32],
-    ],
-    [halfW, halfH]
+    () =>
+      isMobileViewport
+        ? [
+            [halfW * 1.14, halfH * 0.88, 0.22],
+            [halfW * 0.96, halfH * 0.36, 0.68],
+            [halfW * 0.88, -halfH * 0.08, 0.35],
+            [halfW * 0.98, -halfH * 0.5, 0.74],
+            [halfW * 1.16, -halfH * 0.92, 0.25],
+          ]
+        : [
+            [halfW * 1.16, halfH * 0.92, 0.28],
+            [halfW * 0.84, halfH * 0.38, 0.88],
+            [halfW * 0.68, -halfH * 0.1, 0.44],
+            [halfW * 0.84, -halfH * 0.54, 0.94],
+            [halfW * 1.16, -halfH * 0.98, 0.32],
+          ],
+    [halfW, halfH, isMobileViewport]
   );
+
+  const dustBackCount = isMobileViewport ? 32 : 65;
+  const dustFrontCount = isMobileViewport ? 28 : 55;
 
   return (
     <>
@@ -667,7 +709,7 @@ function HeroLayerContent({
               reducedMotion={reducedMotion}
             />
           ))}
-          <AtmosphericDust count={65} motionRef={motionRef} reducedMotion={reducedMotion} />
+          <AtmosphericDust count={dustBackCount} motionRef={motionRef} reducedMotion={reducedMotion} />
         </>
       ) : (
         <>
@@ -710,7 +752,7 @@ function HeroLayerContent({
             motionRef={motionRef}
             reducedMotion={reducedMotion}
           />
-          <AtmosphericDust count={55} motionRef={motionRef} reducedMotion={reducedMotion} />
+          <AtmosphericDust count={dustFrontCount} motionRef={motionRef} reducedMotion={reducedMotion} />
         </>
       )}
     </>

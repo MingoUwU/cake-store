@@ -94,7 +94,7 @@ export function CustomCakeModal() {
 
   return (
     <div
-      className="fixed inset-0 z-[88] flex items-center justify-center p-3 sm:p-6"
+      className="fixed inset-0 z-[88] flex items-end justify-center sm:items-center sm:p-6"
       role="dialog"
       aria-modal="true"
       aria-label="Studio Thiết Kế Bánh 3D Tiệm Bánh CACAO"
@@ -106,27 +106,27 @@ export function CustomCakeModal() {
 
       <div
         data-lenis-prevent
-        className="relative grid max-h-[94vh] w-full max-w-6xl overflow-y-auto border border-[#C8A464]/30 bg-[#080A12] text-[#F7F3EC] shadow-2xl lg:grid-cols-12 lg:overflow-hidden"
+        className="relative flex h-[96dvh] w-full max-w-6xl flex-col overflow-hidden border-t border-[#C8A464]/35 bg-[#080A12] text-[#F7F3EC] shadow-2xl sm:h-auto sm:max-h-[94vh] sm:border lg:grid lg:grid-cols-12"
       >
         <button
           type="button"
           onClick={closeCustomizer}
-          className="absolute top-4 right-4 z-20 flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-[#060811]/85 text-white hover:border-[#C8A464] hover:text-[#E6CFA3] cursor-pointer"
+          className="absolute top-3 right-3 z-30 flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-[#060811]/85 text-white hover:border-[#C8A464] hover:text-[#E6CFA3] cursor-pointer sm:top-4 sm:right-4 sm:h-10 sm:w-10"
           aria-label="Đóng studio thiết kế"
         >
           <X className="h-4 w-4" />
         </button>
 
-        {/* Trái: Khung Xem 3D Trực Tiếp */}
-        <div className="relative flex min-h-[340px] flex-col justify-between bg-gradient-to-b from-[#131726] via-[#0A0C16] to-[#060811] lg:col-span-6 lg:min-h-[640px]">
-          <div className="flex items-center justify-between border-b border-white/10 px-6 py-4">
-            <div className="flex items-center gap-2 text-[10px] tracking-[0.2em] text-[#E6CFA3] uppercase">
+        {/* Trái (Mobile ghim cố định trên cùng 34dvh): Khung Xem 3D Trực Tiếp */}
+        <div className="relative flex h-[34dvh] min-h-[230px] shrink-0 flex-col justify-between bg-gradient-to-b from-[#131726] via-[#0A0C16] to-[#060811] lg:col-span-6 lg:h-auto lg:min-h-[640px]">
+          <div className="flex items-center justify-between border-b border-white/10 px-4 py-2.5 sm:px-6 sm:py-4">
+            <div className="flex items-center gap-2 text-[9px] tracking-[0.16em] text-[#E6CFA3] uppercase sm:text-[10px] sm:tracking-[0.2em]">
               <Sparkles className="h-3.5 w-3.5" />
-              <span>Studio 3D CACAO · Kéo Chuột Để Xoay Bánh</span>
+              <span>Studio 3D · Kéo Xoay Bánh</span>
             </div>
           </div>
 
-          <div className="relative h-[320px] w-full flex-1 cursor-grab active:cursor-grabbing lg:h-full">
+          <div className="relative w-full flex-1 cursor-grab active:cursor-grabbing">
             <WebGLErrorBoundary>
               <Canvas
                 shadows
@@ -157,29 +157,29 @@ export function CustomCakeModal() {
             </WebGLErrorBoundary>
           </div>
 
-          <div className="flex items-center justify-between border-t border-white/10 bg-[#060811]/90 px-6 py-4">
-            <div>
-              <p className="text-[10px] tracking-[0.18em] text-white/45 uppercase">
+          <div className="flex items-center justify-between border-t border-white/10 bg-[#060811]/90 px-4 py-2.5 sm:px-6 sm:py-4">
+            <div className="min-w-0 pr-3">
+              <p className="hidden text-[10px] tracking-[0.18em] text-white/45 uppercase sm:block">
                 Cấu Hình Đang Chọn
               </p>
-              <p className="mt-0.5 text-xs text-white/85">
+              <p className="truncate text-[11px] text-white/85 sm:mt-0.5 sm:text-xs">
                 {config.tiers} Tầng · {spongeLabel} · {frostingLabel}
               </p>
             </div>
-            <div className="text-right">
-              <span className="block text-[9px] tracking-[0.18em] text-white/45 uppercase">
+            <div className="shrink-0 text-right">
+              <span className="hidden text-[9px] tracking-[0.18em] text-white/45 uppercase sm:block">
                 Giá Ước Tính
               </span>
-              <span className="font-serif text-3xl text-[#E6CFA3]">
+              <span className="font-serif text-xl text-[#E6CFA3] sm:text-3xl">
                 {formatVND(computedPrice)}
               </span>
             </div>
           </div>
         </div>
 
-        {/* Phải: Bảng Tùy Chỉnh */}
-        <div className="flex flex-col justify-between overflow-y-auto p-6 sm:p-8 lg:col-span-6 lg:max-h-[92vh]">
-          <div className="space-y-6">
+        {/* Phải (Mobile cuộn mượt phần giữa + nút đặt ghim cứng dưới đáy): Bảng Tùy Chỉnh */}
+        <div className="flex min-h-0 flex-1 flex-col lg:col-span-6 lg:max-h-[92vh]">
+          <div className="flex-1 space-y-5 overflow-y-auto p-5 sm:space-y-6 sm:p-8">
             <div>
               <span className="text-[10px] tracking-[0.22em] text-[#C8A464] uppercase">
                 Thiết Kế Bánh Theo Yêu Cầu
@@ -434,11 +434,14 @@ export function CustomCakeModal() {
             </div>
           </div>
 
-          <div className="mt-7 border-t border-white/10 pt-5">
+          <div
+            className="shrink-0 border-t border-white/10 bg-[#060811]/95 px-5 py-3.5 backdrop-blur-md sm:px-8 sm:py-5"
+            style={{ paddingBottom: 'max(0.875rem, env(safe-area-inset-bottom))' }}
+          >
             <button
               type="button"
               onClick={handleCommission}
-              className="btn-sheen flex w-full items-center justify-center gap-2.5 bg-[#9E1B32] py-4 text-[11px] font-medium tracking-[0.2em] text-white uppercase transition-colors hover:bg-[#b5223c] cursor-pointer"
+              className="btn-sheen flex w-full items-center justify-center gap-2.5 bg-[#9E1B32] py-3.5 text-[11px] font-medium tracking-[0.18em] text-white uppercase transition-colors hover:bg-[#b5223c] cursor-pointer sm:py-4 sm:tracking-[0.2em]"
             >
               <ShoppingBag className="h-4 w-4" />
               Đặt Chiếc Bánh Này · {formatVND(computedPrice)}

@@ -10,6 +10,7 @@ import { CustomCakeModal } from './components/CustomCakeModal';
 import { AccountModal } from './components/AccountModal';
 import { PolicyModal } from './components/PolicyModal';
 import { ToastNotification } from './components/ToastNotification';
+import { MobileBottomDock } from './components/MobileBottomDock';
 import { CinematicHero } from './components/Hero/CinematicHero';
 import { BrandIntroduction } from './components/Sections/BrandIntroduction';
 import { SignatureCollection } from './components/Sections/SignatureCollection';
@@ -57,6 +58,7 @@ export function App() {
         <AccountModal />
         <PolicyModal />
         <ToastNotification />
+        <MobileBottomDock />
       </SmoothScrollProvider>
     </AtelierProvider>
   );

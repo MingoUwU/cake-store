@@ -78,7 +78,7 @@ export function Navbar() {
             : 'border-b border-transparent bg-transparent py-5 md:py-6'
         }`}
       >
-        <div className="mx-auto flex max-w-[1440px] items-center justify-between px-5 md:px-10 lg:px-14">
+        <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-2 px-4 sm:px-6 md:px-10 lg:px-14">
           {/* Trái: Logo Tiệm Bánh CACAO */}
           <a
             href="#home"
@@ -86,19 +86,19 @@ export function Navbar() {
               e.preventDefault();
               handleNavClick('#home');
             }}
-            className="group flex items-center gap-3 focus:outline-none"
+            className="group flex min-w-0 items-center gap-2.5 focus:outline-none sm:gap-3"
             aria-label="Trang chủ Tiệm Bánh CACAO"
           >
-            <span className="flex h-9 w-9 items-center justify-center rounded-full border border-[#C8A464]/55 bg-[#060811]/45 transition-colors duration-300 group-hover:border-[#C8A464]">
-              <span className="font-display text-xs font-medium tracking-[0.12em] text-[#E6CFA3]">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#C8A464]/55 bg-[#060811]/45 transition-colors duration-300 group-hover:border-[#C8A464] sm:h-9 sm:w-9">
+              <span className="font-display text-[11px] font-medium tracking-[0.12em] text-[#E6CFA3] sm:text-xs">
                 {SHOP_INFO.shortMark}
               </span>
             </span>
-            <div className="flex flex-col">
-              <span className="font-display text-sm font-medium tracking-[0.16em] text-[#F7F3EC] uppercase sm:text-[15px]">
+            <div className="flex min-w-0 flex-col">
+              <span className="truncate font-display text-xs font-medium tracking-[0.12em] text-[#F7F3EC] uppercase sm:text-[15px] sm:tracking-[0.16em]">
                 {SHOP_INFO.name}
               </span>
-              <span className="text-[9px] tracking-[0.22em] text-[#C8A464]/85 uppercase">
+              <span className="truncate text-[8px] tracking-[0.18em] text-[#C8A464]/85 uppercase sm:text-[9px] sm:tracking-[0.22em]">
                 Bánh Tươi · Thủ Công
               </span>
             </div>
@@ -130,27 +130,27 @@ export function Navbar() {
           </nav>
 
           {/* Phải: Tài khoản, Giỏ hàng, Menu */}
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-3">
             <button
               type="button"
               onClick={() => setAccountOpen(true)}
-              className="flex h-10 w-10 items-center justify-center rounded-full text-[#F7F3EC]/85 transition-all duration-300 hover:bg-white/8 hover:text-[#E6CFA3] cursor-pointer"
+              className="flex h-9 w-9 items-center justify-center rounded-full text-[#F7F3EC]/85 transition-all duration-300 hover:bg-white/8 hover:text-[#E6CFA3] cursor-pointer sm:h-10 sm:w-10"
               aria-label="Tài khoản thành viên"
               title="Tài khoản CACAO"
             >
-              <User className="h-[18px] w-[18px]" strokeWidth={1.5} />
+              <User className="h-[17px] w-[17px] sm:h-[18px] sm:w-[18px]" strokeWidth={1.5} />
             </button>
 
             <button
               type="button"
               onClick={() => setCartOpen(true)}
-              className="relative flex h-10 w-10 items-center justify-center rounded-full text-[#F7F3EC]/85 transition-all duration-300 hover:bg-white/8 hover:text-[#E6CFA3] cursor-pointer"
+              className="relative flex h-9 w-9 items-center justify-center rounded-full text-[#F7F3EC]/85 transition-all duration-300 hover:bg-white/8 hover:text-[#E6CFA3] cursor-pointer sm:h-10 sm:w-10"
               aria-label={`Giỏ hàng có ${cartCount} sản phẩm`}
               title="Giỏ hàng"
             >
-              <ShoppingBag className="h-[18px] w-[18px]" strokeWidth={1.5} />
+              <ShoppingBag className="h-[17px] w-[17px] sm:h-[18px] sm:w-[18px]" strokeWidth={1.5} />
               {cartCount > 0 && (
-                <span className="absolute top-1.5 right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#9E1B32] px-1 text-[9px] font-semibold text-[#F7F3EC] ring-2 ring-[#060811]">
+                <span className="absolute top-1 right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#9E1B32] px-1 text-[9px] font-semibold text-[#F7F3EC] ring-2 ring-[#060811] sm:top-1.5 sm:right-1">
                   {cartCount}
                 </span>
               )}
@@ -159,7 +159,7 @@ export function Navbar() {
             <button
               type="button"
               onClick={() => setMenuOpen(true)}
-              className="ml-1 flex h-10 items-center gap-2 rounded-full border border-white/15 bg-white/[0.03] px-3.5 text-[#F7F3EC] transition-all duration-300 hover:border-[#C8A464]/60 hover:bg-white/[0.08] cursor-pointer"
+              className="ml-0.5 flex h-9 items-center gap-2 rounded-full border border-white/15 bg-white/[0.03] px-3 text-[#F7F3EC] transition-all duration-300 hover:border-[#C8A464]/60 hover:bg-white/[0.08] cursor-pointer sm:ml-1 sm:h-10 sm:px-3.5"
               aria-label="Mở thực đơn điều hướng"
               aria-expanded={menuOpen}
             >

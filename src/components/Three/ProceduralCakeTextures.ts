@@ -14,8 +14,12 @@ export function createCakeSideTextures(
   spongeColor: string,
   fillingColor: string,
   semiNaked: boolean
-): { map: THREE.CanvasTexture; bumpMap: THREE.CanvasTexture } {
-  const w = 512;
+): {
+  map: THREE.CanvasTexture;
+  bumpMap: THREE.CanvasTexture;
+  roughnessMap: THREE.CanvasTexture;
+} {
+  const w = 1024;
   const h = 512;
   const rand = seededRandom(42);
 
@@ -29,6 +33,11 @@ export function createCakeSideTextures(
   bumpCanvas.height = h;
   const bCtx = bumpCanvas.getContext('2d')!;
 
+  const roughCanvas = document.createElement('canvas');
+  roughCanvas.width = w;
+  roughCanvas.height = h;
+  const rCtx = roughCanvas.getContext('2d')!;
+
   // Base fill
   ctx.fillStyle = semiNaked ? spongeColor : frostingColor;
   ctx.fillRect(0, 0, w, h);
@@ -36,39 +45,49 @@ export function createCakeSideTextures(
   bCtx.fillStyle = '#808080';
   bCtx.fillRect(0, 0, w, h);
 
+  // Sponge is matte (~0.88), cream is satin-soft (~0.45), jam filling is wet-glossy (~0.18)
+  rCtx.fillStyle = semiNaked ? '#e2e2e2' : '#707070';
+  rCtx.fillRect(0, 0, w, h);
+
   if (semiNaked) {
-    // Realistic airy sponge pores & baked crumb grain
-    for (let i = 0; i < 4200; i++) {
+    // Rich airy sponge pores & baked golden crumb texture
+    for (let i = 0; i < 6500; i++) {
       const x = rand() * w;
       const y = rand() * h;
-      const r = 0.8 + rand() * 2.4;
-      ctx.fillStyle = rand() > 0.45 ? 'rgba(92, 52, 20, 0.22)' : 'rgba(255, 240, 205, 0.22)';
+      const r = 0.8 + rand() * 2.5;
+      ctx.fillStyle =
+        rand() > 0.45 ? 'rgba(92, 50, 18, 0.24)' : 'rgba(255, 242, 210, 0.24)';
       ctx.beginPath();
       ctx.arc(x, y, r, 0, Math.PI * 2);
       ctx.fill();
 
-      bCtx.fillStyle = rand() > 0.5 ? '#545454' : '#a8a8a8';
+      bCtx.fillStyle = rand() > 0.5 ? '#484848' : '#b2b2b2';
       bCtx.beginPath();
       bCtx.arc(x, y, r, 0, Math.PI * 2);
       bCtx.fill();
     }
 
-    // Center jam / compote & cream filling seam line horizontally across middle of each tier
-    const seamY = h * 0.5;
-    const seamGrad = ctx.createLinearGradient(0, seamY - 38, 0, seamY + 38);
-    seamGrad.addColorStop(0, 'rgba(0,0,0,0)');
-    seamGrad.addColorStop(0.28, frostingColor);
-    seamGrad.addColorStop(0.45, fillingColor);
-    seamGrad.addColorStop(0.58, fillingColor);
-    seamGrad.addColorStop(0.75, frostingColor);
-    seamGrad.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = seamGrad;
-    ctx.fillRect(0, seamY - 38, w, 76);
+    // Two delicate horizontal berry compote & Chantilly cream seams inside each tier
+    [h * 0.34, h * 0.67].forEach((seamY) => {
+      const seamGrad = ctx.createLinearGradient(0, seamY - 26, 0, seamY + 26);
+      seamGrad.addColorStop(0, 'rgba(0,0,0,0)');
+      seamGrad.addColorStop(0.28, frostingColor);
+      seamGrad.addColorStop(0.46, fillingColor);
+      seamGrad.addColorStop(0.56, fillingColor);
+      seamGrad.addColorStop(0.75, frostingColor);
+      seamGrad.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = seamGrad;
+      ctx.fillRect(0, seamY - 26, w, 52);
 
-    // Semi-naked offset-spatula Chantilly cream swipes covering ~78% of sponge
-    for (let band = 0; band < 18; band++) {
-      const yBase = (band / 18) * h;
-      const opacity = band === 0 || band === 17 ? 0.92 : 0.48 + rand() * 0.44;
+      // Wet glossy specular seam in roughness map
+      rCtx.fillStyle = '#2d2d2d';
+      rCtx.fillRect(0, seamY - 9, w, 18);
+    });
+
+    // Translucent offset-spatula Chantilly veil over sponge
+    for (let band = 0; band < 20; band++) {
+      const yBase = (band / 20) * h;
+      const opacity = band === 0 || band === 19 ? 0.94 : 0.44 + rand() * 0.46;
       ctx.save();
       ctx.globalAlpha = opacity;
       ctx.fillStyle = frostingColor;
@@ -76,7 +95,7 @@ export function createCakeSideTextures(
       ctx.beginPath();
       ctx.moveTo(0, yBase);
       for (let x = 0; x <= w; x += 32) {
-        const wave = Math.sin((x / w) * Math.PI * 4 + band * 1.1) * 7;
+        const wave = Math.sin((x / w) * Math.PI * 6 + band * 1.1) * 7;
         ctx.lineTo(x, yBase + wave);
       }
       ctx.lineTo(w, yBase + bandH);
@@ -86,55 +105,69 @@ export function createCakeSideTextures(
       ctx.restore();
     }
 
-    // Thick hand-swirled cream spatula ridges for realistic bump depth
-    for (let i = 0; i < 65; i++) {
+    // Sculpted thick Chantilly buttercream palette-knife swooshes
+    for (let i = 0; i < 110; i++) {
       const x = rand() * w;
-      const y = 18 + rand() * (h - 36);
-      const sw = 44 + rand() * 88;
-      const sh = 14 + rand() * 22;
+      const y = 16 + rand() * (h - 32);
+      const sw = 54 + rand() * 110;
+      const sh = 16 + rand() * 24;
+      const rot = (rand() - 0.5) * 0.16;
 
       ctx.save();
-      ctx.globalAlpha = 0.72 + rand() * 0.24;
+      ctx.globalAlpha = 0.78 + rand() * 0.2;
       ctx.fillStyle = frostingColor;
       ctx.beginPath();
-      ctx.ellipse(x, y, sw * 0.5, sh * 0.5, (rand() - 0.5) * 0.14, 0, Math.PI * 2);
+      ctx.ellipse(x, y, sw * 0.5, sh * 0.5, rot, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
 
-      // Raised cream ridge in bump map
-      const bGrad = bCtx.createRadialGradient(x, y - sh * 0.15, 2, x, y, sw * 0.55);
-      bGrad.addColorStop(0, '#ededed');
-      bGrad.addColorStop(0.65, '#b6b6b6');
+      const bGrad = bCtx.createRadialGradient(x, y - sh * 0.18, 2, x, y, sw * 0.55);
+      bGrad.addColorStop(0, '#f4f4f4');
+      bGrad.addColorStop(0.62, '#b8b8b8');
       bGrad.addColorStop(1, 'rgba(128,128,128,0)');
       bCtx.fillStyle = bGrad;
       bCtx.beginPath();
-      bCtx.ellipse(x, y, sw * 0.55, sh * 0.55, 0, 0, Math.PI * 2);
+      bCtx.ellipse(x, y, sw * 0.55, sh * 0.55, rot, 0, Math.PI * 2);
       bCtx.fill();
+
+      rCtx.fillStyle = '#6e6e6e';
+      rCtx.beginPath();
+      rCtx.ellipse(x, y, sw * 0.48, sh * 0.48, rot, 0, Math.PI * 2);
+      rCtx.fill();
     }
 
-    // Tiny Madagascar vanilla bean specks
-    for (let i = 0; i < 650; i++) {
-      ctx.fillStyle = 'rgba(42, 28, 18, 0.35)';
-      ctx.fillRect(rand() * w, rand() * h, 1.5, 1.5);
+    // Real Madagascar vanilla bean specks
+    for (let i = 0; i < 900; i++) {
+      ctx.fillStyle = 'rgba(38, 24, 14, 0.36)';
+      ctx.fillRect(rand() * w, rand() * h, 1.6, 1.6);
     }
   } else {
-    // Velvet Swiss meringue horizontal artisanal spatula ribbing
-    for (let y = 0; y < h; y += 6) {
-      const wave = Math.sin(y * 0.19) * 14;
-      const lum = Math.round(128 + wave);
-      bCtx.fillStyle = `rgb(${lum},${lum},${lum})`;
-      bCtx.fillRect(0, y, w, 6);
+    // Architectural luxury couture vertical fluted buttercream ribbing + subtle wave sheen
+    const flutes = 96;
+    const fluteW = w / flutes;
+    for (let i = 0; i < flutes; i++) {
+      const x = i * fluteW;
+      const grad = bCtx.createLinearGradient(x, 0, x + fluteW, 0);
+      grad.addColorStop(0, '#5a5a5a');
+      grad.addColorStop(0.5, '#eaeaea');
+      grad.addColorStop(1, '#5a5a5a');
+      bCtx.fillStyle = grad;
+      bCtx.fillRect(x, 0, fluteW, h);
 
-      ctx.fillStyle = y % 12 === 0 ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.03)';
-      ctx.fillRect(0, y, w, 6);
+      const cGrad = ctx.createLinearGradient(x, 0, x + fluteW, 0);
+      cGrad.addColorStop(0, 'rgba(0,0,0,0.06)');
+      cGrad.addColorStop(0.5, 'rgba(255,255,255,0.05)');
+      cGrad.addColorStop(1, 'rgba(0,0,0,0.06)');
+      ctx.fillStyle = cGrad;
+      ctx.fillRect(x, 0, fluteW, h);
     }
 
-    // Fine delicate buttercream sheen variation
-    for (let i = 0; i < 320; i++) {
+    // Fine silky buttercream micro-grain
+    for (let i = 0; i < 420; i++) {
       const x = rand() * w;
       const y = rand() * h;
-      bCtx.fillStyle = rand() > 0.5 ? 'rgba(220,220,220,0.16)' : 'rgba(90,90,90,0.14)';
-      bCtx.fillRect(x, y, 28 + rand() * 64, 2 + rand() * 3);
+      rCtx.fillStyle = rand() > 0.5 ? '#5c5c5c' : '#808080';
+      rCtx.fillRect(x, y, 16 + rand() * 32, 2);
     }
   }
 
@@ -149,7 +182,12 @@ export function createCakeSideTextures(
   bumpMap.wrapT = THREE.ClampToEdgeWrapping;
   bumpMap.repeat.set(2, 1);
 
-  return { map, bumpMap };
+  const roughnessMap = new THREE.CanvasTexture(roughCanvas);
+  roughnessMap.wrapS = THREE.RepeatWrapping;
+  roughnessMap.wrapT = THREE.ClampToEdgeWrapping;
+  roughnessMap.repeat.set(2, 1);
+
+  return { map, bumpMap, roughnessMap };
 }
 
 export function createFrostingTopBump(): THREE.CanvasTexture {
@@ -164,8 +202,7 @@ export function createFrostingTopBump(): THREE.CanvasTexture {
 
   const cx = size / 2;
   const cy = size / 2;
-  // Concentric offset-spatula spiral swirls on top of cake
-  ctx.strokeStyle = '#c8c8c8';
+  ctx.strokeStyle = '#cfcfcf';
   ctx.lineWidth = 5;
   ctx.beginPath();
   for (let t = 0; t < Math.PI * 16; t += 0.08) {
@@ -177,8 +214,7 @@ export function createFrostingTopBump(): THREE.CanvasTexture {
   }
   ctx.stroke();
 
-  const tex = new THREE.CanvasTexture(canvas);
-  return tex;
+  return new THREE.CanvasTexture(canvas);
 }
 
 export function createMarbleTexture(): THREE.CanvasTexture {
@@ -192,9 +228,10 @@ export function createMarbleTexture(): THREE.CanvasTexture {
   ctx.fillStyle = '#ece6dc';
   ctx.fillRect(0, 0, size, size);
 
-  for (let i = 0; i < 24; i++) {
-    ctx.strokeStyle = i % 3 === 0 ? 'rgba(176, 152, 114, 0.25)' : 'rgba(128, 122, 118, 0.22)';
-    ctx.lineWidth = 0.8 + rand() * 3.2;
+  for (let i = 0; i < 28; i++) {
+    ctx.strokeStyle =
+      i % 3 === 0 ? 'rgba(186, 152, 96, 0.3)' : 'rgba(128, 122, 118, 0.22)';
+    ctx.lineWidth = 0.8 + rand() * 3.4;
     ctx.beginPath();
     let x = rand() * size;
     let y = 0;
@@ -211,5 +248,34 @@ export function createMarbleTexture(): THREE.CanvasTexture {
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
+  return tex;
+}
+
+export function createGoldPlaqueTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d')!;
+
+  const grad = ctx.createLinearGradient(0, 0, 256, 128);
+  grad.addColorStop(0, '#c89e4e');
+  grad.addColorStop(0.5, '#f0d28b');
+  grad.addColorStop(1, '#b5873a');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 256, 128);
+
+  ctx.strokeStyle = 'rgba(42, 26, 8, 0.45)';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(10, 10, 236, 108);
+
+  ctx.fillStyle = '#241508';
+  ctx.font = '600 26px Georgia, serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('TIỆM BÁNH CACAO', 128, 66);
+  ctx.font = '500 16px sans-serif';
+  ctx.fillText('0975 756 413', 128, 96);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }

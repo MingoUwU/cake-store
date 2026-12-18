@@ -163,10 +163,67 @@
   animation: spinSlow 22s linear infinite;
 }
 
-/* Editorial outline watermark text */
+@keyframes marqueeRun {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.animate-marquee {
+  animation: marqueeRun 34s linear infinite;
+}
+
+.animate-marquee:hover {
+  animation-play-state: paused;
+}
+
+@keyframes stageProgress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.animate-stage-progress {
+  animation: stageProgress 4.2s linear forwards;
+}
+
+/* Editorial outline watermark text (dark sections) */
 .text-stroke-gold {
   -webkit-text-stroke: 1px rgba(230, 207, 163, 0.14);
   color: rgba(230, 207, 163, 0.025);
+}
+
+/* Editorial outline watermark text (warm parchment sections) */
+.text-stroke-ink {
+  -webkit-text-stroke: 1px rgba(92, 54, 34, 0.14);
+  color: rgba(140, 22, 42, 0.025);
+}
+
+/* Fine tactile art-paper grain overlay using inline SVG noise */
+.paper-grain {
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.065'/%3E%3C/svg%3E");
+  background-size: 220px 220px;
+}
+
+/* Subtle luxury architectural diagonal micro-grid */
+.luxury-mesh-dark {
+  background-image:
+    linear-gradient(rgba(230, 207, 163, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(230, 207, 163, 0.035) 1px, transparent 1px);
+  background-size: 72px 72px;
+}
+
+.luxury-mesh-warm {
+  background-image:
+    linear-gradient(rgba(82, 52, 34, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(82, 52, 34, 0.045) 1px, transparent 1px);
+  background-size: 76px 76px;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -174,7 +231,9 @@
     scroll-behavior: auto;
   }
   .animate-slow-pulse,
-  .animate-spin-slow {
+  .animate-spin-slow,
+  .animate-marquee,
+  .animate-stage-progress {
     animation: none;
   }
   *, *::before, *::after {

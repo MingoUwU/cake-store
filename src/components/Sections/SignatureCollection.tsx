@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import gsap from 'gsap';
-import { ArrowUpRight, Plus } from 'lucide-react';
+import { ArrowUpRight, Plus, Star } from 'lucide-react';
 import { SIGNATURE_CAKES, formatVND, type CakeProduct } from '../../data/cakes';
 import { useAtelier } from '../../context/AtelierContext';
 import { useSmoothScroll } from '../../context/SmoothScrollContext';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useScrollChoreography } from '../../hooks/useScrollChoreography';
+import { EditorialBackdrop } from '../Decor/EditorialBackdrop';
 
 const CATEGORIES = [
   'Tất Cả',
@@ -17,9 +18,11 @@ const CATEGORIES = [
 
 function EditorialCakeCard({
   cake,
+  indexNumber,
   layoutVariant,
 }: {
   cake: CakeProduct;
+  indexNumber: number;
   layoutVariant: 'hero' | 'tall' | 'wide' | 'standard';
 }) {
   const { openCakeDetail, addToCart, setCursorLabel } = useAtelier();
@@ -32,7 +35,7 @@ function EditorialCakeCard({
     const rect = cardRef.current.getBoundingClientRect();
     const px = (e.clientX - rect.left) / rect.width - 0.5;
     const py = (e.clientY - rect.top) / rect.height - 0.5;
-    setTilt({ rx: -py * 6.5, ry: px * 6.5 });
+    setTilt({ rx: -py * 6, ry: px * 6 });
   };
 
   const handleMouseLeave = () => {
@@ -42,12 +45,12 @@ function EditorialCakeCard({
 
   const aspectClass =
     layoutVariant === 'hero'
-      ? 'aspect-[4/4.3] sm:aspect-[16/13]'
+      ? 'aspect-[4/4.2] sm:aspect-[16/13]'
       : layoutVariant === 'wide'
       ? 'aspect-[4/4] sm:aspect-[16/12]'
       : layoutVariant === 'tall'
       ? 'aspect-[3/3.8]'
-      : 'aspect-[4/4.6]';
+      : 'aspect-[4/4.5]';
 
   return (
     <article
@@ -61,12 +64,17 @@ function EditorialCakeCard({
           : `perspective(1100px) rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg)`,
         transition: 'transform 0.25s cubic-bezier(0.22, 1, 0.36, 1)',
       }}
-      className="group relative flex flex-col will-change-transform"
+      className="group relative flex flex-col border border-[#C8A464]/18 bg-gradient-to-b from-white/[0.045] to-white/[0.015] p-3 shadow-[0_26px_70px_rgba(0,0,0,0.5)] backdrop-blur-md transition-colors duration-500 hover:border-[#C8A464]/55 will-change-transform sm:p-4"
     >
+      {/* Viền góc vàng đồng tinh xảo */}
+      <span className="pointer-events-none absolute top-0 left-0 h-3.5 w-3.5 border-t border-l border-[#C8A464]/70 opacity-60 transition-opacity group-hover:opacity-100" />
+      <span className="pointer-events-none absolute right-0 bottom-0 h-3.5 w-3.5 border-r border-b border-[#C8A464]/70 opacity-60 transition-opacity group-hover:opacity-100" />
+
+      {/* Khung Ảnh Bánh Thật Rực Rỡ Trên Nền Tối */}
       <div
         onClick={() => openCakeDetail(cake)}
         data-scroll-image
-        className={`relative w-full overflow-hidden bg-[#DDD3C4] shadow-[0_24px_60px_rgba(20,18,20,0.09)] cursor-pointer ${aspectClass}`}
+        className={`relative w-full overflow-hidden bg-[#090608] cursor-pointer ${aspectClass}`}
       >
         <img
           src={cake.image}
@@ -75,20 +83,25 @@ function EditorialCakeCard({
           loading="lazy"
         />
 
-        <div className="absolute top-4 right-4 left-4 flex items-center justify-between gap-2">
-          <span className="bg-[#060811]/74 px-3 py-1 text-[9px] font-medium tracking-[0.18em] text-[#F7F3EC] uppercase backdrop-blur-md">
+        <div className="absolute top-3.5 right-3.5 left-3.5 flex items-center justify-between gap-2">
+          <span className="border border-white/15 bg-[#060811]/78 px-3 py-1 text-[9px] font-medium tracking-[0.16em] text-[#F7F3EC] uppercase backdrop-blur-md">
             {cake.category}
           </span>
-          {cake.badge && (
-            <span className="border border-[#E6CFA3]/55 bg-[#060811]/68 px-2.5 py-1 text-[9px] tracking-[0.14em] text-[#E6CFA3] uppercase backdrop-blur-md">
+          {cake.badge ? (
+            <span className="border border-[#E6CFA3]/55 bg-[#060811]/78 px-2.5 py-1 text-[9px] tracking-[0.14em] text-[#E6CFA3] uppercase backdrop-blur-md">
               {cake.badge}
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1 bg-[#060811]/75 px-2.5 py-1 text-[10px] font-medium text-[#E6CFA3] backdrop-blur-md">
+              <Star className="h-3 w-3 fill-[#C8A464] text-[#C8A464]" />
+              {cake.rating.toFixed(1)}
             </span>
           )}
         </div>
 
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#060811]/88 via-[#060811]/25 to-transparent opacity-0 transition-opacity duration-500 group-hover:opacity-100" />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#080507]/90 via-[#080507]/20 to-transparent opacity-0 transition-opacity duration-500 group-hover:opacity-100" />
 
-        <div className="absolute inset-x-0 bottom-0 flex translate-y-4 flex-col justify-end p-5 opacity-0 transition-all duration-500 group-hover:translate-y-0 group-hover:opacity-100 sm:p-6">
+        <div className="absolute inset-x-0 bottom-0 hidden translate-y-4 flex-col justify-end p-5 opacity-0 transition-all duration-500 group-hover:translate-y-0 group-hover:opacity-100 lg:flex sm:p-6">
           <p className="line-clamp-2 text-xs leading-relaxed text-[#F7F3EC]/90">
             {cake.description}
           </p>
@@ -99,7 +112,7 @@ function EditorialCakeCard({
                 e.stopPropagation();
                 openCakeDetail(cake);
               }}
-              className="inline-flex items-center gap-2 bg-[#F7F3EC] px-4 py-2 text-[10px] font-semibold tracking-[0.16em] text-[#141214] uppercase transition-colors hover:bg-[#E6CFA3] cursor-pointer"
+              className="inline-flex items-center gap-2 bg-[#E6CFA3] px-4 py-2 text-[10px] font-semibold tracking-[0.16em] text-[#0B080A] uppercase transition-colors hover:bg-[#FFF6E5] cursor-pointer"
             >
               Xem Chi Tiết
               <ArrowUpRight className="h-3.5 w-3.5" />
@@ -117,7 +130,7 @@ function EditorialCakeCard({
                   price: cake.startingPrice,
                 });
               }}
-              className="inline-flex h-8 w-8 items-center justify-center border border-white/35 bg-[#060811]/60 text-white backdrop-blur-md transition-colors hover:border-[#E6CFA3] hover:bg-[#9E1B32] cursor-pointer"
+              className="inline-flex h-8 w-8 items-center justify-center border border-[#E6CFA3]/50 bg-[#060811]/70 text-[#E6CFA3] backdrop-blur-md transition-colors hover:border-[#9E1B32] hover:bg-[#9E1B32] hover:text-white cursor-pointer"
               aria-label={`Thêm nhanh ${cake.name}`}
               title="Thêm nhanh vào giỏ"
             >
@@ -127,9 +140,15 @@ function EditorialCakeCard({
         </div>
       </div>
 
-      <div className="mt-4 flex items-start justify-between gap-4 border-b border-[#141214]/12 pb-4">
-        <div>
-          <h3 className="font-serif text-2xl font-medium text-[#141214] transition-colors group-hover:text-[#9E1B32] sm:text-[26px]">
+      {/* Thông Tin Chân Thẻ */}
+      <div className="mt-4 flex items-start justify-between gap-4 border-b border-white/10 px-1 pb-4">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2 text-[9px] font-mono tracking-[0.2em] text-[#C8A464]/80 uppercase">
+            <span>N° {String(indexNumber).padStart(2, '0')}</span>
+            <span className="h-[1px] w-4 bg-[#C8A464]/40" />
+            <span>{cake.reviewCount} lượt đặt</span>
+          </div>
+          <h3 className="mt-1.5 font-serif text-2xl font-normal text-[#F7F3EC] transition-colors group-hover:text-[#E6CFA3] sm:text-[26px]">
             <button
               type="button"
               onClick={() => openCakeDetail(cake)}
@@ -138,27 +157,56 @@ function EditorialCakeCard({
               {cake.name}
             </button>
           </h3>
-          <p className="mt-0.5 text-xs text-[#58514D]">{cake.subtitle}</p>
+          <p className="mt-0.5 text-xs text-white/60">{cake.subtitle}</p>
         </div>
 
         <div className="shrink-0 text-right">
-          <span className="block text-[9px] tracking-[0.18em] text-[#58514D] uppercase">
+          <span className="block text-[9px] tracking-[0.18em] text-white/45 uppercase">
             Giá từ
           </span>
-          <span className="font-serif text-2xl font-semibold text-[#141214]">
+          <span className="font-serif text-2xl font-medium text-[#E6CFA3]">
             {formatVND(cake.startingPrice)}
           </span>
         </div>
       </div>
 
-      <div className="mt-2.5 flex items-center justify-between text-[10px] tracking-[0.12em] text-[#58514D] uppercase">
-        <span>{cake.tastingNotes.slice(0, 2).join(' · ')}</span>
+      <div className="mt-2.5 flex items-center justify-between gap-2 px-1 text-[10px] tracking-[0.12em] text-white/50 uppercase">
+        <span className="truncate">{cake.tastingNotes.slice(0, 2).join(' · ')}</span>
         <button
           type="button"
           onClick={() => openCakeDetail(cake)}
-          className="nav-link-line font-semibold text-[#141214] cursor-pointer"
+          className="nav-link-line hidden shrink-0 font-semibold text-[#E6CFA3] cursor-pointer lg:inline"
         >
           Xem Chi Tiết
+        </button>
+      </div>
+
+      {/* Thanh thao tác 1 chạm trên mobile/tablet */}
+      <div className="mt-3 flex gap-2 lg:hidden">
+        <button
+          type="button"
+          onClick={() => openCakeDetail(cake)}
+          className="flex flex-1 items-center justify-center gap-1.5 border border-white/18 bg-white/[0.04] py-2.5 text-[10px] font-semibold tracking-[0.14em] text-[#F7F3EC] uppercase active:scale-[0.98] cursor-pointer"
+        >
+          Xem Chi Tiết
+          <ArrowUpRight className="h-3.5 w-3.5" />
+        </button>
+        <button
+          type="button"
+          onClick={() =>
+            addToCart({
+              productId: cake.id,
+              name: cake.name,
+              subtitle: cake.subtitle,
+              image: cake.image,
+              sizeLabel: `${cake.servings[0].label} · ${cake.servings[0].guests}`,
+              price: cake.startingPrice,
+            })
+          }
+          className="btn-sheen flex flex-1 items-center justify-center gap-1.5 bg-[#9E1B32] py-2.5 text-[10px] font-semibold tracking-[0.14em] text-[#F7F3EC] uppercase active:scale-[0.98] cursor-pointer"
+        >
+          <Plus className="h-3.5 w-3.5" />
+          Thêm Giỏ
         </button>
       </div>
     </article>
@@ -211,35 +259,52 @@ export function SignatureCollection() {
       id="collection"
       ref={sectionRef}
       data-scroll-section
-      className="relative bg-[#EFE8DD] py-24 text-[#141214] md:py-32 lg:py-36"
+      className="relative overflow-hidden bg-gradient-to-b from-[#130B0F] via-[#0E090D] to-[#140B0F] py-24 text-[#F7F3EC] md:py-32 lg:py-40"
     >
-      <div className="mx-auto max-w-[1440px] px-6 md:px-10 lg:px-14">
-        <div className="flex flex-col justify-between gap-8 border-b border-[#141214]/15 pb-10 lg:flex-row lg:items-end">
+      <EditorialBackdrop
+        variant="dark-cacao"
+        watermark="SIGNATURE"
+        sectionCode="02 · BÁNH KEM"
+      />
+
+      <div className="relative z-10 mx-auto max-w-[1440px] px-5 sm:px-6 md:px-10 lg:px-14">
+        <div className="flex flex-col justify-between gap-8 border-b border-[#C8A464]/20 pb-10 lg:flex-row lg:items-end">
           <div>
             <div data-scroll-text className="flex items-center gap-4">
-              <span data-scroll-rule className="h-[1px] w-10 bg-[#9E1B32]" />
-              <span className="text-[10px] font-semibold tracking-[0.26em] text-[#9E1B32] uppercase">
-                Bộ Sưu Tập Bánh Kem & Mousse · Ảnh Thật Tại Tiệm
+              <span data-scroll-rule className="h-[1px] w-10 bg-[#C8A464]" />
+              <span className="text-[10px] font-semibold tracking-[0.26em] text-[#E6CFA3] uppercase">
+                Bộ Sưu Tập Bánh Kem &amp; Mousse · Ảnh Thật Tại Tiệm
               </span>
             </div>
             <h2
               data-scroll-headline
-              className="mt-5 font-serif text-[clamp(2.4rem,4.8vw,4.3rem)] leading-[1] font-normal tracking-[-0.01em] uppercase"
+              className="mt-5 font-serif text-[clamp(2.4rem,5vw,4.5rem)] leading-[0.98] font-normal tracking-[-0.01em] uppercase"
             >
               <span className="mask-line">
                 <span data-scroll-line className="inline-block">
-                  BÁNH KEM <span className="italic text-[#8C162A]">NGHỆ THUẬT</span>
+                  BÁNH KEM{' '}
+                  <span className="bg-gradient-to-r from-[#FFF9EE] via-[#F2DFBE] to-[#C8A464] bg-clip-text italic text-transparent">
+                    NGHỆ THUẬT
+                  </span>
                 </span>
               </span>
             </h2>
           </div>
 
-          <p data-scroll-text data-scroll-delay="0.1" className="max-w-md text-sm leading-relaxed text-[#58514D]">
-            Tất cả mẫu bánh sinh nhật, tiramisu, mousse trái cây tươi và bánh tạo hình thôi nôi đều được làm mới theo đơn mỗi ngày ngay tại bếp Tiệm Bánh CACAO.
+          <p
+            data-scroll-text
+            data-scroll-delay="0.1"
+            className="max-w-md border-l border-[#C8A464]/30 pl-5 text-sm leading-relaxed text-white/70"
+          >
+            Tất cả mẫu bánh sinh nhật, tiramisu ruy băng đỏ, mousse trái cây tươi và bánh tạo hình thôi nôi đều được làm mới theo đơn mỗi ngày ngay tại bếp Tiệm Bánh CACAO.
           </p>
         </div>
 
-        <div data-scroll-text className="mt-8 flex flex-wrap items-center gap-2.5">
+        {/* Bộ lọc trượt ngang 1 hàng mượt trên mobile */}
+        <div
+          data-scroll-text
+          className="no-scrollbar -mx-5 mt-7 flex flex-nowrap items-center gap-2 overflow-x-auto px-5 pb-1 sm:mx-0 sm:mt-8 sm:flex-wrap sm:gap-2.5 sm:overflow-visible sm:px-0"
+        >
           {CATEGORIES.map((category) => {
             const active = category === activeCategory;
             return (
@@ -247,10 +312,10 @@ export function SignatureCollection() {
                 key={category}
                 type="button"
                 onClick={() => setActiveCategory(category)}
-                className={`px-4 py-2 text-[10px] font-medium tracking-[0.16em] uppercase transition-all duration-300 cursor-pointer ${
+                className={`shrink-0 px-4 py-2 text-[10px] font-medium tracking-[0.14em] uppercase transition-all duration-300 cursor-pointer sm:tracking-[0.16em] ${
                   active
-                    ? 'bg-[#141214] text-[#F7F3EC]'
-                    : 'border border-[#141214]/18 bg-transparent text-[#58514D] hover:border-[#141214] hover:text-[#141214]'
+                    ? 'border border-[#E6CFA3]/60 bg-[#9E1B32] text-[#FFF8EE] shadow-[0_10px_28px_rgba(158,27,50,0.45)]'
+                    : 'border border-white/15 bg-white/[0.03] text-white/70 hover:border-[#C8A464] hover:text-[#E6CFA3]'
                 }`}
               >
                 {category}
@@ -259,70 +324,70 @@ export function SignatureCollection() {
           })}
         </div>
 
-        {/* Bố cục Editorial bất đối xứng cho chế độ Tất Cả */}
+        {/* Bố cục Editorial bất đối xứng */}
         <div ref={gridRef}>
-        {activeCategory === 'Tất Cả' ? (
-          <div className="mt-14 space-y-16 lg:space-y-24">
-            {/* Hàng 1: 7 cột Nổi bật (Tiramisu Ruy Băng Đỏ) + 4 cột lệch tầng (Hoa Hồng Pastel) */}
-            <div data-scroll-stagger-group className="grid gap-10 lg:grid-cols-12 lg:items-start">
-              <div data-scroll-stagger-item className="lg:col-span-7">
-                <EditorialCakeCard cake={filtered[0]} layoutVariant="hero" />
-              </div>
-              <div data-scroll-stagger-item className="lg:col-span-4 lg:col-start-9 lg:mt-16">
-                <div data-scroll-parallax="fg" className="will-change-transform">
-                  <EditorialCakeCard cake={filtered[1]} layoutVariant="tall" />
+          {activeCategory === 'Tất Cả' ? (
+            <div className="mt-12 space-y-12 sm:mt-14 sm:space-y-16 lg:space-y-24">
+              {/* Hàng 1 */}
+              <div data-scroll-stagger-group className="grid gap-8 lg:grid-cols-12 lg:items-start lg:gap-10">
+                <div data-scroll-stagger-item className="lg:col-span-7">
+                  <EditorialCakeCard cake={filtered[0]} indexNumber={1} layoutVariant="hero" />
+                </div>
+                <div data-scroll-stagger-item className="lg:col-span-4 lg:col-start-9 lg:mt-16">
+                  <div data-scroll-parallax="fg" className="will-change-transform">
+                    <EditorialCakeCard cake={filtered[1]} indexNumber={2} layoutVariant="tall" />
+                  </div>
                 </div>
               </div>
-            </div>
 
-            {/* Hàng 2: 4 cột Matcha Trái Cây + 7 cột Thôi Nôi 2 Tầng */}
-            <div data-scroll-stagger-group className="grid gap-10 lg:grid-cols-12 lg:items-center">
-              <div data-scroll-stagger-item className="lg:col-span-4">
-                <div data-scroll-parallax="slow" className="will-change-transform">
-                  <EditorialCakeCard cake={filtered[2]} layoutVariant="tall" />
+              {/* Hàng 2 */}
+              <div data-scroll-stagger-group className="grid gap-8 lg:grid-cols-12 lg:items-center lg:gap-10">
+                <div data-scroll-stagger-item className="lg:col-span-4">
+                  <div data-scroll-parallax="slow" className="will-change-transform">
+                    <EditorialCakeCard cake={filtered[2]} indexNumber={3} layoutVariant="tall" />
+                  </div>
+                </div>
+                <div data-scroll-stagger-item className="lg:col-span-7 lg:col-start-6">
+                  <EditorialCakeCard cake={filtered[4]} indexNumber={4} layoutVariant="wide" />
                 </div>
               </div>
-              <div data-scroll-stagger-item className="lg:col-span-7 lg:col-start-6">
-                <EditorialCakeCard cake={filtered[4]} layoutVariant="wide" />
-              </div>
-            </div>
 
-            {/* Hàng 3: 3 mẫu Mousse Xoài, Set Mini Box 6 Vị, Mousse Chanh Dây */}
-            <div data-scroll-stagger-group className="grid gap-10 md:grid-cols-3">
-              <div data-scroll-stagger-item>
-                <EditorialCakeCard cake={filtered[3]} layoutVariant="standard" />
-              </div>
-              <div data-scroll-stagger-item className="md:mt-10">
-                <div data-scroll-parallax="fg" className="will-change-transform">
-                  <EditorialCakeCard cake={filtered[6]} layoutVariant="standard" />
+              {/* Hàng 3 */}
+              <div data-scroll-stagger-group className="grid gap-8 md:grid-cols-3 lg:gap-10">
+                <div data-scroll-stagger-item>
+                  <EditorialCakeCard cake={filtered[3]} indexNumber={5} layoutVariant="standard" />
+                </div>
+                <div data-scroll-stagger-item className="md:mt-10">
+                  <div data-scroll-parallax="fg" className="will-change-transform">
+                    <EditorialCakeCard cake={filtered[6]} indexNumber={6} layoutVariant="standard" />
+                  </div>
+                </div>
+                <div data-scroll-stagger-item>
+                  <EditorialCakeCard cake={filtered[5]} indexNumber={7} layoutVariant="standard" />
                 </div>
               </div>
-              <div data-scroll-stagger-item>
-                <EditorialCakeCard cake={filtered[5]} layoutVariant="standard" />
-              </div>
-            </div>
 
-            {/* Hàng 4: Cặp đôi Tiramisu Oreo & Mousse Cam Sấy */}
-            <div data-scroll-stagger-group className="grid gap-10 lg:grid-cols-12 lg:items-start">
-              <div data-scroll-stagger-item className="lg:col-span-5 lg:col-start-2">
-                <EditorialCakeCard cake={filtered[7]} layoutVariant="standard" />
-              </div>
-              <div data-scroll-stagger-item className="lg:col-span-5 lg:col-start-8 lg:mt-12">
-                <div data-scroll-parallax="slow" className="will-change-transform">
-                  <EditorialCakeCard cake={filtered[8]} layoutVariant="standard" />
+              {/* Hàng 4 */}
+              <div data-scroll-stagger-group className="grid gap-8 lg:grid-cols-12 lg:items-start lg:gap-10">
+                <div data-scroll-stagger-item className="lg:col-span-5 lg:col-start-2">
+                  <EditorialCakeCard cake={filtered[7]} indexNumber={8} layoutVariant="standard" />
+                </div>
+                <div data-scroll-stagger-item className="lg:col-span-5 lg:col-start-8 lg:mt-12">
+                  <div data-scroll-parallax="slow" className="will-change-transform">
+                    <EditorialCakeCard cake={filtered[8]} indexNumber={9} layoutVariant="standard" />
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
-        ) : (
-          <div data-scroll-stagger-group className="mt-14 grid gap-10 md:grid-cols-2 lg:grid-cols-3">
-            {filtered.map((cake) => (
-              <div key={cake.id} data-scroll-stagger-item>
-                <EditorialCakeCard cake={cake} layoutVariant="standard" />
-              </div>
-            ))}
-          </div>
-        )}
+          ) : (
+            <div data-scroll-stagger-group className="mt-12 grid gap-8 md:grid-cols-2 lg:grid-cols-3">
+              {filtered.map((cake, idx) => (
+                <div key={cake.id} data-scroll-stagger-item>
+                  <EditorialCakeCard cake={cake} indexNumber={idx + 1} layoutVariant="standard" />
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </section>

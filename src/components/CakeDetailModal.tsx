@@ -44,7 +44,7 @@ export function CakeDetailModal() {
 
   return (
     <div
-      className="fixed inset-0 z-[85] flex items-center justify-center p-4 sm:p-6"
+      className="fixed inset-0 z-[85] flex items-end justify-center sm:items-center sm:p-6"
       role="dialog"
       aria-modal="true"
       aria-label={selectedCake.name}
@@ -56,24 +56,24 @@ export function CakeDetailModal() {
 
       <div
         data-lenis-prevent
-        className="relative grid max-h-[92vh] w-full max-w-5xl overflow-y-auto border border-white/12 bg-[#0B0D16] text-[#F7F3EC] shadow-2xl md:grid-cols-12 md:overflow-hidden"
+        className="relative flex max-h-[95dvh] w-full max-w-5xl flex-col overflow-hidden border-t border-white/15 bg-[#0B0D16] text-[#F7F3EC] shadow-2xl sm:border md:grid md:max-h-[90vh] md:grid-cols-12"
       >
         <button
           type="button"
           onClick={closeCakeDetail}
-          className="absolute top-4 right-4 z-20 flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-[#060811]/80 text-white backdrop-blur-md transition-colors hover:border-[#C8A464] hover:text-[#E6CFA3] cursor-pointer"
+          className="absolute top-3 right-3 z-20 flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-[#060811]/80 text-white backdrop-blur-md transition-colors hover:border-[#C8A464] hover:text-[#E6CFA3] cursor-pointer sm:top-4 sm:right-4 sm:h-10 sm:w-10"
           aria-label="Đóng chi tiết sản phẩm"
         >
           <X className="h-4 w-4" />
         </button>
 
-        <div className="relative min-h-[320px] bg-[#060811] md:col-span-5">
+        <div className="relative h-[220px] shrink-0 bg-[#060811] sm:h-[280px] md:col-span-5 md:h-auto md:min-h-[320px]">
           <img
             src={selectedCake.image}
             alt={selectedCake.name}
             className="h-full w-full object-cover"
           />
-          <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#060811] via-[#060811]/60 to-transparent p-6">
+          <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#060811] via-[#060811]/60 to-transparent p-4 sm:p-6">
             <div className="flex items-center gap-2 text-xs text-[#E6CFA3]">
               <Star className="h-3.5 w-3.5 fill-[#C8A464] text-[#C8A464]" />
               <span>{selectedCake.rating.toFixed(1)}</span>
@@ -82,8 +82,8 @@ export function CakeDetailModal() {
           </div>
         </div>
 
-        <div className="flex flex-col justify-between overflow-y-auto p-6 sm:p-8 md:col-span-7 md:max-h-[90vh]">
-          <div>
+        <div className="flex min-h-0 flex-1 flex-col md:col-span-7 md:max-h-[90vh]">
+          <div className="flex-1 overflow-y-auto p-5 sm:p-8">
             <div className="flex flex-wrap items-center gap-3">
               <span className="text-[10px] tracking-[0.22em] text-[#C8A464] uppercase">
                 {selectedCake.category}
@@ -197,17 +197,20 @@ export function CakeDetailModal() {
             </p>
           </div>
 
-          <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-white/10 pt-5">
+          <div
+            className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-white/10 bg-[#070912] px-5 py-3.5 sm:px-8 sm:py-5"
+            style={{ paddingBottom: 'max(0.875rem, env(safe-area-inset-bottom))' }}
+          >
             <div>
-              <span className="block text-[10px] tracking-[0.18em] text-white/50 uppercase">
+              <span className="block text-[9px] tracking-[0.16em] text-white/50 uppercase sm:text-[10px]">
                 Giá Tạm Tính
               </span>
-              <span className="font-serif text-3xl text-[#E6CFA3]">
+              <span className="font-serif text-2xl text-[#E6CFA3] sm:text-3xl">
                 {formatVND(price)}
               </span>
             </div>
 
-            <div className="flex flex-wrap gap-3">
+            <div className="flex flex-wrap gap-2 sm:gap-3">
               {selectedCake.line === 'cake' && (
                 <button
                   type="button"
@@ -215,16 +218,17 @@ export function CakeDetailModal() {
                     closeCakeDetail();
                     openCustomizer();
                   }}
-                  className="inline-flex items-center gap-2 border border-white/20 px-4 py-3 text-[10px] tracking-[0.16em] text-white/85 uppercase transition-colors hover:border-[#C8A464] hover:text-[#E6CFA3] cursor-pointer"
+                  className="inline-flex items-center gap-1.5 border border-white/20 px-3 py-2.5 text-[10px] tracking-[0.14em] text-white/85 uppercase transition-colors hover:border-[#C8A464] hover:text-[#E6CFA3] cursor-pointer sm:gap-2 sm:px-4 sm:py-3"
                 >
                   <Sparkles className="h-3.5 w-3.5" />
-                  Tùy Chỉnh 3D
+                  <span className="hidden sm:inline">Tùy Chỉnh 3D</span>
+                  <span className="sm:hidden">3D</span>
                 </button>
               )}
               <button
                 type="button"
                 onClick={handleAdd}
-                className="btn-sheen inline-flex items-center gap-2.5 bg-[#9E1B32] px-6 py-3 text-[11px] font-medium tracking-[0.18em] text-white uppercase transition-colors hover:bg-[#b5223c] cursor-pointer"
+                className="btn-sheen inline-flex items-center gap-2 bg-[#9E1B32] px-5 py-2.5 text-[11px] font-medium tracking-[0.16em] text-white uppercase transition-colors hover:bg-[#b5223c] cursor-pointer sm:gap-2.5 sm:px-6 sm:py-3"
               >
                 <ShoppingBag className="h-3.5 w-3.5" />
                 Thêm Vào Giỏ

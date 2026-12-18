@@ -288,7 +288,7 @@ export function CinematicHero({ ready }: CinematicHeroProps) {
       {/* Lớp 2: Chiếc bánh kem 3 tầng trung tâm cùng bục ánh sáng sân khấu */}
       <div
         ref={cakeLayerRef}
-        className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center pb-24 will-change-transform sm:pb-20 md:pb-16"
+        className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center pb-40 will-change-transform sm:pb-24 md:pb-16"
       >
         <div className="relative flex items-center justify-center">
           {/* Đĩa ánh sáng & bóng tiếp xúc dưới đế obsidian tạo cảm giác đặt trên mặt sân khấu */}
@@ -298,7 +298,7 @@ export function CinematicHero({ ready }: CinematicHeroProps) {
             ref={cakeImgRef}
             src="/images/hero-cake-cutout.png"
             alt="Bánh kem 3 tầng kem tươi Chantilly cùng dâu tây, việt quất, mâm xôi và vàng lá 24K của Tiệm Bánh CACAO"
-            className="h-[58vh] max-h-[680px] min-h-[350px] w-auto object-contain drop-shadow-[0_34px_70px_rgba(0,0,0,0.86)] select-none sm:h-[63vh] lg:h-[67vh]"
+            className="h-[46vh] max-h-[410px] min-h-[270px] w-auto object-contain drop-shadow-[0_34px_70px_rgba(0,0,0,0.86)] select-none sm:h-[60vh] sm:max-h-[650px] lg:h-[67vh] lg:max-h-[680px]"
             loading="eager"
             decoding="sync"
           />
@@ -411,9 +411,12 @@ export function CinematicHero({ ready }: CinematicHeroProps) {
           className="flex items-center justify-center gap-3 pt-1 text-center"
         >
           <span className="hidden h-[1px] w-14 bg-gradient-to-r from-transparent to-[#C8A464]/65 sm:block" />
-          <span className="inline-flex items-center gap-2 rounded-full border border-[#C8A464]/28 bg-[#080B16]/55 px-4 py-1.5 text-[10px] font-medium tracking-[0.24em] text-[#E6CFA3] uppercase backdrop-blur-md">
-            <span className="h-1.5 w-1.5 rounded-full bg-[#9E1B32] shadow-[0_0_8px_#ff4766]" />
-            Tiệm Bánh CACAO · Bánh Kem Nghệ Thuật &amp; Bánh Tươi Thủ Công
+          <span className="inline-flex items-center gap-2 rounded-full border border-[#C8A464]/28 bg-[#080B16]/60 px-3.5 py-1 text-[9px] font-medium tracking-[0.18em] text-[#E6CFA3] uppercase backdrop-blur-md sm:px-4 sm:py-1.5 sm:text-[10px] sm:tracking-[0.24em]">
+            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#9E1B32] shadow-[0_0_8px_#ff4766]" />
+            <span className="sm:hidden">Tiệm Bánh CACAO · Thủ Công</span>
+            <span className="hidden sm:inline">
+              Tiệm Bánh CACAO · Bánh Kem Nghệ Thuật &amp; Bánh Tươi Thủ Công
+            </span>
           </span>
           <span className="hidden h-[1px] w-14 bg-gradient-to-l from-transparent to-[#C8A464]/65 sm:block" />
         </div>
@@ -421,9 +424,9 @@ export function CinematicHero({ ready }: CinematicHeroProps) {
         {/* Khối Tiêu Đề & Nút Hành Động Phía Dưới */}
         <div
           ref={heroCopyRef}
-          className="mt-auto flex flex-col items-center text-center will-change-transform"
+          className="mt-auto flex flex-col items-center pb-2 text-center will-change-transform sm:pb-0"
         >
-          <h1 className="max-w-5xl font-serif text-[clamp(2.5rem,6.3vw,5.75rem)] leading-[0.95] font-normal tracking-[0.04em] text-[#F7F3EC] uppercase drop-shadow-[0_14px_40px_rgba(6,8,17,0.92)]">
+          <h1 className="max-w-5xl font-serif text-[clamp(2.25rem,9.2vw,5.75rem)] leading-[0.96] font-normal tracking-[0.03em] text-[#F7F3EC] uppercase drop-shadow-[0_14px_40px_rgba(6,8,17,0.92)]">
             <span className="mask-line">
               <span ref={line1Ref} className="inline-block">
                 TẠO NÊN ĐỂ
@@ -441,19 +444,19 @@ export function CinematicHero({ ready }: CinematicHeroProps) {
 
           <p
             ref={supportRef}
-            className="mt-4 max-w-2xl text-sm leading-relaxed font-light text-[#F7F3EC]/80 sm:text-[15px]"
+            className="mt-3 max-w-md text-[13px] leading-relaxed font-light text-[#F7F3EC]/82 sm:mt-4 sm:max-w-2xl sm:text-[15px]"
           >
             Những chiếc bánh kem thủ công tinh tế cùng hương bánh nướng mới mỗi sáng, biến mọi khoảnh khắc yêu thương trở thành kỷ niệm ngọt ngào khó quên.
           </p>
 
           <div
             ref={ctaRef}
-            className="mt-6 flex flex-wrap items-center justify-center gap-3.5 sm:gap-5"
+            className="mt-5 grid w-full max-w-sm grid-cols-1 gap-2.5 sm:mt-6 sm:flex sm:w-auto sm:max-w-none sm:flex-wrap sm:items-center sm:justify-center sm:gap-5"
           >
             <button
               type="button"
               onClick={scrollToCollection}
-              className="btn-sheen group inline-flex items-center gap-3 border border-[#ff6b84]/35 bg-gradient-to-r from-[#8E152A] via-[#A61C34] to-[#8E152A] px-7 py-3.5 text-[11px] font-medium tracking-[0.2em] text-[#F7F3EC] uppercase shadow-[0_16px_44px_rgba(158,27,50,0.48)] transition-all duration-300 hover:border-[#E6CFA3]/60 hover:shadow-[0_20px_52px_rgba(158,27,50,0.65)] cursor-pointer sm:px-9 sm:py-4"
+              className="btn-sheen group inline-flex items-center justify-center gap-3 border border-[#ff6b84]/35 bg-gradient-to-r from-[#8E152A] via-[#A61C34] to-[#8E152A] px-6 py-3.5 text-[11px] font-medium tracking-[0.18em] text-[#F7F3EC] uppercase shadow-[0_16px_44px_rgba(158,27,50,0.48)] transition-all duration-300 hover:border-[#E6CFA3]/60 hover:shadow-[0_20px_52px_rgba(158,27,50,0.65)] cursor-pointer sm:px-9 sm:py-4 sm:tracking-[0.2em]"
             >
               Khám Phá Thực Đơn
               <ArrowDownRight
@@ -465,7 +468,7 @@ export function CinematicHero({ ready }: CinematicHeroProps) {
             <button
               type="button"
               onClick={() => openCustomizer()}
-              className="btn-sheen inline-flex items-center gap-2.5 border border-[#E6CFA3]/45 bg-[#080B16]/65 px-7 py-3.5 text-[11px] font-medium tracking-[0.2em] text-[#F7F3EC] uppercase backdrop-blur-md transition-all duration-300 hover:border-[#E6CFA3] hover:bg-[#E6CFA3] hover:text-[#060811] cursor-pointer sm:px-9 sm:py-4"
+              className="btn-sheen inline-flex items-center justify-center gap-2.5 border border-[#E6CFA3]/45 bg-[#080B16]/70 px-6 py-3.5 text-[11px] font-medium tracking-[0.18em] text-[#F7F3EC] uppercase backdrop-blur-md transition-all duration-300 hover:border-[#E6CFA3] hover:bg-[#E6CFA3] hover:text-[#060811] cursor-pointer sm:px-9 sm:py-4 sm:tracking-[0.2em]"
             >
               <Sparkles className="h-3.5 w-3.5" strokeWidth={1.6} />
               Thiết Kế Bánh Riêng
