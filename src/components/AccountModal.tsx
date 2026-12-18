@@ -113,7 +113,7 @@ export function AccountModal() {
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="Nguyễn Minh Thư"
-                    className="mt-1.5 w-full border border-white/15 bg-white/[0.04] px-3.5 py-2.5 text-xs text-white placeholder:text-white/30 focus:border-[#C8A464] focus:outline-none"
+                    className="mt-1.5 w-full border border-white/15 bg-white/[0.04] px-3.5 py-2.5 text-base text-white placeholder:text-white/30 focus:border-[#C8A464] focus:outline-none md:text-xs"
                   />
                 </div>
               )}
@@ -128,7 +128,7 @@ export function AccountModal() {
                   value={phoneOrEmail}
                   onChange={(e) => setPhoneOrEmail(e.target.value)}
                   placeholder="0975 756 413"
-                  className="mt-1.5 w-full border border-white/15 bg-white/[0.04] px-3.5 py-2.5 text-xs text-white placeholder:text-white/30 focus:border-[#C8A464] focus:outline-none"
+                  className="mt-1.5 w-full border border-white/15 bg-white/[0.04] px-3.5 py-2.5 text-base text-white placeholder:text-white/30 focus:border-[#C8A464] focus:outline-none md:text-xs"
                 />
               </div>
 
@@ -140,7 +140,7 @@ export function AccountModal() {
                   type="password"
                   required
                   placeholder="••••••••"
-                  className="mt-1.5 w-full border border-white/15 bg-white/[0.04] px-3.5 py-2.5 text-xs text-white placeholder:text-white/30 focus:border-[#C8A464] focus:outline-none"
+                  className="mt-1.5 w-full border border-white/15 bg-white/[0.04] px-3.5 py-2.5 text-base text-white placeholder:text-white/30 focus:border-[#C8A464] focus:outline-none md:text-xs"
                 />
               </div>
 

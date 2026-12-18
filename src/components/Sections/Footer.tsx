@@ -177,7 +177,7 @@ export function Footer() {
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="Nhập địa chỉ email của bạn..."
                     aria-label="Email đăng ký nhận thực đơn"
-                    className="min-w-0 flex-1 border border-white/15 bg-white/[0.04] px-3 py-2.5 text-xs text-white placeholder:text-white/35 focus:border-[#C8A464] focus:outline-none sm:px-3.5"
+                    className="min-w-0 flex-1 border border-white/15 bg-white/[0.04] px-3 py-2.5 text-base text-white placeholder:text-white/35 focus:border-[#C8A464] focus:outline-none sm:px-3.5 md:text-xs"
                   />
                   <button
                     type="submit"

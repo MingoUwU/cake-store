@@ -210,7 +210,7 @@ export function CartDrawer() {
                     value={customerPhone}
                     onChange={(e) => setCustomerPhone(e.target.value)}
                     placeholder="Nhập SĐT để tiệm xác nhận đơn..."
-                    className="mt-1.5 w-full border border-white/15 bg-white/[0.04] px-3 py-2 text-xs text-white placeholder:text-white/30 focus:border-[#C8A464] focus:outline-none"
+                    className="mt-1.5 w-full border border-white/15 bg-white/[0.04] px-3 py-2 text-base text-white placeholder:text-white/30 focus:border-[#C8A464] focus:outline-none md:text-xs"
                   />
                 </div>
                 <div>
@@ -221,7 +221,7 @@ export function CartDrawer() {
                     type="date"
                     value={deliveryDate}
                     onChange={(e) => setDeliveryDate(e.target.value)}
-                    className="mt-1.5 w-full border border-white/15 bg-white/[0.04] px-3 py-2 text-xs text-white focus:border-[#C8A464] focus:outline-none"
+                    className="mt-1.5 w-full border border-white/15 bg-white/[0.04] px-3 py-2 text-base text-white focus:border-[#C8A464] focus:outline-none md:text-xs"
                   />
                 </div>
                 <div>
@@ -233,7 +233,7 @@ export function CartDrawer() {
                     value={giftNote}
                     onChange={(e) => setGiftNote(e.target.value)}
                     placeholder="Ghi chú giờ giao, nến số hoặc lời chúc..."
-                    className="mt-1.5 w-full border border-white/15 bg-white/[0.04] px-3 py-2 text-xs text-white placeholder:text-white/30 focus:border-[#C8A464] focus:outline-none"
+                    className="mt-1.5 w-full border border-white/15 bg-white/[0.04] px-3 py-2 text-base text-white placeholder:text-white/30 focus:border-[#C8A464] focus:outline-none md:text-xs"
                   />
                 </div>
               </div>

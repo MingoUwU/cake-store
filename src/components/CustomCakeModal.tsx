@@ -450,7 +450,7 @@ export function CustomCakeModal() {
                 value={inscription}
                 onChange={(e) => setInscription(e.target.value)}
                 placeholder="VD: Chúc Mừng Sinh Nhật Bé Việt Hoàng"
-                className="mt-2 w-full border border-white/15 bg-white/[0.04] px-3.5 py-2.5 text-xs text-white placeholder:text-white/30 focus:border-[#C8A464] focus:outline-none"
+                className="mt-2 w-full border border-white/15 bg-white/[0.04] px-3.5 py-2.5 text-base text-white placeholder:text-white/30 focus:border-[#C8A464] focus:outline-none md:text-xs"
               />
             </div>
           </div>
