@@ -21,6 +21,7 @@ import { WebGLErrorBoundary } from '../Three/WebGLErrorBoundary';
 import { useAtelier } from '../../context/AtelierContext';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useScrollChoreography } from '../../hooks/useScrollChoreography';
+import { useIsMobile, useViewportActive } from '../../hooks/useDevicePerformance';
 
 interface CameraPreset {
   id: string;
@@ -179,8 +180,10 @@ function InteractiveHotspots({
 
 export function Interactive3DShowcase() {
   const sectionRef = useRef<HTMLElement>(null);
-  const { addToCart, setCartOpen, openCustomizer, setCursorLabel } = useAtelier();
+  const { addToCart, setCartOpen, openCustomizer, setCursorLabel, isCustomizerOpen } = useAtelier();
   const reducedMotion = useReducedMotion();
+  const isMobile = useIsMobile();
+  const { isNear, isVisible } = useViewportActive(sectionRef, isMobile ? '100px 0px' : '280px 0px');
   useScrollChoreography(sectionRef);
 
   const [variantIdx, setVariantIdx] = useState(0);
@@ -478,48 +481,60 @@ export function Interactive3DShowcase() {
               className="relative h-[305px] w-full flex-1 overflow-hidden touch-pan-y cursor-grab active:cursor-grabbing sm:h-[500px] lg:h-[600px]"
             >
               <div className="absolute inset-0">
-                <WebGLErrorBoundary>
-                  <Canvas
-                    shadows
-                    dpr={[1, 2]}
-                    camera={{ position: [0, 0.95, 5.7], fov: 36 }}
-                    gl={{
-                      antialias: true,
-                      toneMapping: THREE.ACESFilmicToneMapping,
-                      toneMappingExposure: 1.12,
-                    }}
-                  >
-                    <CakeStudioLighting mood={lightingMood} />
-                    <RealisticCake3D
-                      config={activeVariant}
-                      autoRotate={autoRotate}
-                      reducedMotion={reducedMotion}
-                    />
-                    {showHotspots && (
-                      <InteractiveHotspots
-                        activeIdx={presetIdx}
-                        onSelect={handleSelectPreset}
+                {isNear && !isCustomizerOpen ? (
+                  <WebGLErrorBoundary>
+                    <Canvas
+                      shadows={!isMobile}
+                      dpr={isMobile ? [1, 1.25] : [1, 1.75]}
+                      frameloop={isVisible ? 'always' : 'demand'}
+                      camera={{ position: [0, 0.95, 5.7], fov: 36 }}
+                      gl={{
+                        antialias: true,
+                        powerPreference: isMobile ? 'default' : 'high-performance',
+                        toneMapping: THREE.ACESFilmicToneMapping,
+                        toneMappingExposure: 1.12,
+                      }}
+                    >
+                      <CakeStudioLighting mood={lightingMood} isMobile={isMobile} />
+                      <RealisticCake3D
+                        config={activeVariant}
+                        autoRotate={autoRotate && isVisible}
+                        reducedMotion={reducedMotion}
+                        isMobile={isMobile}
                       />
-                    )}
-                    <OrbitControls
-                      ref={controlsRef}
-                      enablePan={false}
-                      enableZoom={wheelZoomEnabled}
-                      minDistance={2.5}
-                      maxDistance={9.8}
-                      minPolarAngle={Math.PI * 0.14}
-                      maxPolarAngle={Math.PI * 0.56}
-                      enableDamping
-                      dampingFactor={0.07}
-                    />
-                    <SmoothCameraRig
-                      preset={activePreset}
-                      zoomOffset={zoomOffset}
-                      controlsRef={controlsRef}
-                      resetTick={resetTick}
-                    />
-                  </Canvas>
-                </WebGLErrorBoundary>
+                      {showHotspots && (
+                        <InteractiveHotspots
+                          activeIdx={presetIdx}
+                          onSelect={handleSelectPreset}
+                        />
+                      )}
+                      <OrbitControls
+                        ref={controlsRef}
+                        enablePan={false}
+                        enableZoom={wheelZoomEnabled}
+                        minDistance={2.5}
+                        maxDistance={9.8}
+                        minPolarAngle={Math.PI * 0.14}
+                        maxPolarAngle={Math.PI * 0.56}
+                        enableDamping
+                        dampingFactor={0.07}
+                      />
+                      <SmoothCameraRig
+                        preset={activePreset}
+                        zoomOffset={zoomOffset}
+                        controlsRef={controlsRef}
+                        resetTick={resetTick}
+                      />
+                    </Canvas>
+                  </WebGLErrorBoundary>
+                ) : (
+                  <div className="flex h-full w-full flex-col items-center justify-center gap-3 text-center">
+                    <span className="h-14 w-14 rounded-full border border-[#C8A464]/35 bg-[#C8A464]/10" />
+                    <span className="text-[10px] tracking-[0.22em] text-[#E6CFA3]/65 uppercase">
+                      Sân Khấu 3D Đang Sẵn Sàng
+                    </span>
+                  </div>
+                )}
               </div>
 
               {/* Thanh Điều Khiển Nổi Kính Mờ */}

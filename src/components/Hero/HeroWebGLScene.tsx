@@ -115,6 +115,7 @@ interface SatinRibbonProps {
   parallaxStrength: number;
   motionRef: React.MutableRefObject<HeroMotionState>;
   reducedMotion: boolean;
+  isMobile: boolean;
 }
 
 function SatinRibbon({
@@ -127,8 +128,10 @@ function SatinRibbon({
   parallaxStrength,
   motionRef,
   reducedMotion,
+  isMobile,
 }: SatinRibbonProps) {
   const meshRef = useRef<THREE.Mesh>(null);
+  const frameCounterRef = useRef(0);
   const { map, bumpMap, roughnessMap } = useMemo(() => getSatinSilkTextures(), []);
 
   const { geometry, basePositions, uCoords } = useMemo(() => {
@@ -138,8 +141,8 @@ function SatinRibbon({
       'catmullrom',
       0.55
     );
-    const segsU = 128;
-    const segsV = 12;
+    const segsU = isMobile ? 42 : 76;
+    const segsV = isMobile ? 5 : 8;
     const frames = curve.computeFrenetFrames(segsU, false);
 
     const positions: number[] = [];
@@ -209,7 +212,7 @@ function SatinRibbon({
       basePositions: new Float32Array(positions),
       uCoords: new Float32Array(uArr),
     };
-  }, [points, width, twistTurns, phase]);
+  }, [points, width, twistTurns, phase, isMobile]);
 
   useEffect(() => {
     return () => {
@@ -223,20 +226,31 @@ function SatinRibbon({
     const t = state.clock.elapsedTime;
     const m = motionRef.current;
 
-    const posAttr = mesh.geometry.attributes.position as THREE.BufferAttribute;
-    const arr = posAttr.array as Float32Array;
-    for (let i = 0; i < uCoords.length; i++) {
-      const u = uCoords[i];
-      const i3 = i * 3;
-      const env = Math.sin(u * Math.PI);
-      const wave = Math.sin(u * 6.8 - t * 0.95 + phase) * 0.09 * env;
-      const wave2 = Math.cos(u * 3.8 - t * 0.65 + phase * 1.4) * 0.06 * env;
-      arr[i3] = basePositions[i3] + wave2;
-      arr[i3 + 1] = basePositions[i3 + 1] + wave * 0.62;
-      arr[i3 + 2] = basePositions[i3 + 2] + wave * 1.25;
+    if (isMobile) {
+      // Ultra-light GPU-only ribbon breeze on phones (zero per-frame CPU vertex/normal rebuilds!)
+      mesh.position.x = Math.sin(t * 0.65 + phase) * 0.08;
+      mesh.position.y = Math.cos(t * 0.52 + phase) * 0.07 + m.scrollProgress * 0.7 * parallaxStrength;
+      mesh.rotation.z = Math.sin(t * 0.45 + phase) * 0.025;
+      return;
     }
-    posAttr.needsUpdate = true;
-    mesh.geometry.computeVertexNormals();
+
+    frameCounterRef.current += 1;
+    if (frameCounterRef.current % 2 === 0) {
+      const posAttr = mesh.geometry.attributes.position as THREE.BufferAttribute;
+      const arr = posAttr.array as Float32Array;
+      for (let i = 0; i < uCoords.length; i++) {
+        const u = uCoords[i];
+        const i3 = i * 3;
+        const env = Math.sin(u * Math.PI);
+        const wave = Math.sin(u * 6.8 - t * 0.95 + phase) * 0.09 * env;
+        const wave2 = Math.cos(u * 3.8 - t * 0.65 + phase * 1.4) * 0.06 * env;
+        arr[i3] = basePositions[i3] + wave2;
+        arr[i3 + 1] = basePositions[i3 + 1] + wave * 0.62;
+        arr[i3 + 2] = basePositions[i3 + 2] + wave * 1.25;
+      }
+      posAttr.needsUpdate = true;
+      mesh.geometry.computeVertexNormals();
+    }
 
     const targetX = m.mouseX * parallaxStrength;
     const targetY =
@@ -247,21 +261,34 @@ function SatinRibbon({
 
   return (
     <mesh ref={meshRef} geometry={geometry}>
-      <meshPhysicalMaterial
-        color={tint}
-        map={map}
-        bumpMap={bumpMap}
-        bumpScale={0.015}
-        roughnessMap={roughnessMap}
-        roughness={0.28}
-        metalness={0.18}
-        sheen={1.0}
-        sheenRoughness={0.22}
-        sheenColor={sheenColor}
-        clearcoat={0.62}
-        clearcoatRoughness={0.18}
-        side={THREE.DoubleSide}
-      />
+      {isMobile ? (
+        <meshStandardMaterial
+          color={tint}
+          map={map}
+          bumpMap={bumpMap}
+          bumpScale={0.015}
+          roughnessMap={roughnessMap}
+          roughness={0.3}
+          metalness={0.22}
+          side={THREE.DoubleSide}
+        />
+      ) : (
+        <meshPhysicalMaterial
+          color={tint}
+          map={map}
+          bumpMap={bumpMap}
+          bumpScale={0.015}
+          roughnessMap={roughnessMap}
+          roughness={0.28}
+          metalness={0.18}
+          sheen={1.0}
+          sheenRoughness={0.22}
+          sheenColor={sheenColor}
+          clearcoat={0.62}
+          clearcoatRoughness={0.18}
+          side={THREE.DoubleSide}
+        />
+      )}
     </mesh>
   );
 }
@@ -541,15 +568,17 @@ function HeroLayerContent({
   layer,
   motionRef,
   reducedMotion,
+  isMobile,
 }: {
   layer: 'back' | 'front';
   motionRef: React.MutableRefObject<HeroMotionState>;
   reducedMotion: boolean;
+  isMobile: boolean;
 }) {
   const { viewport } = useThree();
   const halfW = viewport.width * 0.5;
   const halfH = viewport.height * 0.5;
-  const isMobileViewport = viewport.width < 4.8;
+  const isMobileViewport = isMobile || viewport.width < 4.8;
   const ribbonW = isMobileViewport
     ? Math.max(0.38, halfW * 0.25)
     : Math.min(0.92, Math.max(0.54, halfW * 0.2));
@@ -635,19 +664,24 @@ function HeroLayerContent({
     [halfW, halfH, isMobileViewport]
   );
 
-  const dustBackCount = isMobileViewport ? 32 : 65;
-  const dustFrontCount = isMobileViewport ? 28 : 55;
+  const dustBackCount = isMobileViewport ? 18 : 55;
+  const dustFrontCount = isMobileViewport ? 18 : 48;
+  const activeFrontFruits = isMobileViewport ? FRONT_FRUITS.slice(0, 4) : FRONT_FRUITS;
 
   return (
     <>
-      <ambientLight intensity={0.48} color="#fff6ec" />
+      <ambientLight intensity={0.55} color="#fff6ec" />
       <directionalLight position={[-5, 6, 6]} intensity={2.7} color="#fff2de" />
       <directionalLight position={[6, 3, 4]} intensity={2.1} color="#ffd0d9" />
-      <pointLight position={[0, 1.5, 3.2]} intensity={2.0} color="#ffc98a" distance={11} />
-      <pointLight position={[-3.5, -1.5, 2.5]} intensity={1.7} color="#e02948" distance={10} />
-      <pointLight position={[3.5, -1.5, 2.5]} intensity={1.7} color="#e02948" distance={10} />
+      {!isMobileViewport && (
+        <>
+          <pointLight position={[0, 1.5, 3.2]} intensity={2.0} color="#ffc98a" distance={11} />
+          <pointLight position={[-3.5, -1.5, 2.5]} intensity={1.7} color="#e02948" distance={10} />
+          <pointLight position={[3.5, -1.5, 2.5]} intensity={1.7} color="#e02948" distance={10} />
+        </>
+      )}
 
-      <Environment resolution={128} frames={1}>
+      <Environment resolution={isMobileViewport ? 64 : 128} frames={1}>
         <Lightformer
           form="rect"
           intensity={3.0}
@@ -686,6 +720,7 @@ function HeroLayerContent({
             parallaxStrength={0.26}
             motionRef={motionRef}
             reducedMotion={reducedMotion}
+            isMobile={isMobileViewport}
           />
           <SatinRibbon
             points={backRightPts}
@@ -697,6 +732,7 @@ function HeroLayerContent({
             parallaxStrength={0.26}
             motionRef={motionRef}
             reducedMotion={reducedMotion}
+            isMobile={isMobileViewport}
           />
           {BACK_FRUITS.map((item, idx) => (
             <FloatingFruit
@@ -723,6 +759,7 @@ function HeroLayerContent({
             parallaxStrength={0.52}
             motionRef={motionRef}
             reducedMotion={reducedMotion}
+            isMobile={isMobileViewport}
           />
           <SatinRibbon
             points={frontRightPts}
@@ -734,8 +771,9 @@ function HeroLayerContent({
             parallaxStrength={0.52}
             motionRef={motionRef}
             reducedMotion={reducedMotion}
+            isMobile={isMobileViewport}
           />
-          {FRONT_FRUITS.map((item, idx) => (
+          {activeFrontFruits.map((item, idx) => (
             <FloatingFruit
               key={`front-${idx}`}
               item={item}
@@ -746,12 +784,14 @@ function HeroLayerContent({
               reducedMotion={reducedMotion}
             />
           ))}
-          <FloatingGoldFlakes
-            halfW={halfW}
-            halfH={halfH}
-            motionRef={motionRef}
-            reducedMotion={reducedMotion}
-          />
+          {!isMobileViewport && (
+            <FloatingGoldFlakes
+              halfW={halfW}
+              halfH={halfH}
+              motionRef={motionRef}
+              reducedMotion={reducedMotion}
+            />
+          )}
           <AtmosphericDust count={dustFrontCount} motionRef={motionRef} reducedMotion={reducedMotion} />
         </>
       )}
@@ -763,20 +803,25 @@ export function HeroWebGLScene({
   layer,
   motionRef,
   reducedMotion,
+  active = true,
+  isMobile = false,
 }: {
   layer: 'back' | 'front';
   motionRef: React.MutableRefObject<HeroMotionState>;
   reducedMotion: boolean;
+  active?: boolean;
+  isMobile?: boolean;
 }) {
   return (
     <WebGLErrorBoundary fallback={<div />}>
       <Canvas
-        dpr={[1, 1.75]}
+        dpr={isMobile ? 1 : [1, 1.5]}
+        frameloop={active && !reducedMotion ? 'always' : 'demand'}
         camera={{ position: [0, 0, 6.8], fov: 44 }}
         gl={{
           alpha: true,
-          antialias: true,
-          powerPreference: 'high-performance',
+          antialias: !isMobile,
+          powerPreference: isMobile ? 'default' : 'high-performance',
           toneMapping: THREE.ACESFilmicToneMapping,
           toneMappingExposure: 1.16,
         }}
@@ -786,6 +831,7 @@ export function HeroWebGLScene({
           layer={layer}
           motionRef={motionRef}
           reducedMotion={reducedMotion}
+          isMobile={isMobile}
         />
       </Canvas>
     </WebGLErrorBoundary>

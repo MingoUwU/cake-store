@@ -8,6 +8,7 @@ import { RealisticCake3D, CakeStudioLighting } from './Three/RealisticCake3D';
 import { WebGLErrorBoundary } from './Three/WebGLErrorBoundary';
 import { useAtelier } from '../context/AtelierContext';
 import { useReducedMotion } from '../hooks/useReducedMotion';
+import { useIsMobile } from '../hooks/useDevicePerformance';
 
 function ResponsiveModalCamera() {
   const { camera, size } = useThree();
@@ -61,6 +62,7 @@ export function CustomCakeModal() {
   const { isCustomizerOpen, customizerPreset, closeCustomizer, addToCart, setCartOpen } =
     useAtelier();
   const reducedMotion = useReducedMotion();
+  const isMobile = useIsMobile();
 
   const [config, setConfig] = useState<Cake3DConfig>(SHOWCASE_3D_VARIANTS[0]);
   const [spongeLabel, setSpongeLabel] = useState('Vani Bông Lan Mềm');
@@ -144,21 +146,23 @@ export function CustomCakeModal() {
             <div className="absolute inset-0">
               <WebGLErrorBoundary>
                 <Canvas
-                  shadows
-                  dpr={[1, 2]}
+                  shadows={!isMobile}
+                  dpr={isMobile ? [1, 1.25] : [1, 1.75]}
                   camera={{ position: [0, 0.9, 5.4], fov: 36 }}
                   gl={{
                     antialias: true,
+                    powerPreference: isMobile ? 'default' : 'high-performance',
                     toneMapping: THREE.ACESFilmicToneMapping,
                     toneMappingExposure: 1.1,
                   }}
                 >
                   <ResponsiveModalCamera />
-                  <CakeStudioLighting mood="noir" />
+                  <CakeStudioLighting mood="noir" isMobile={isMobile} />
                   <RealisticCake3D
                     config={config}
                     autoRotate={!reducedMotion}
                     reducedMotion={reducedMotion}
+                    isMobile={isMobile}
                   />
                   <OrbitControls
                     enablePan={false}

@@ -51,13 +51,13 @@ export function EditorialBackdrop({
         className={`absolute -inset-12 will-change-transform ${glowSecondary}`}
       />
 
-      {/* 2. Architectural micro-grid + tactile paper grain */}
+      {/* 2. Architectural micro-grid + tactile paper grain (skip SVG feTurbulence filter on mobile GPUs) */}
       <div
         className={`absolute inset-0 ${
           isDark ? 'luxury-mesh-dark opacity-70' : 'luxury-mesh-warm opacity-75'
         }`}
       />
-      <div className="paper-grain absolute inset-0 opacity-90" />
+      <div className="paper-grain absolute inset-0 hidden opacity-90 md:block" />
 
       {/* 3. Subtle edge vignette so corners feel rich and framed, never flat */}
       <div

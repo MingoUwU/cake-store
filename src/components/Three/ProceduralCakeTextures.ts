@@ -9,18 +9,31 @@ function seededRandom(seed: number) {
   };
 }
 
+interface CakeSideTextureBundle {
+  map: THREE.CanvasTexture;
+  bumpMap: THREE.CanvasTexture;
+  roughnessMap: THREE.CanvasTexture;
+}
+
+const sideTextureCache = new Map<string, CakeSideTextureBundle>();
+let cachedTopBump: THREE.CanvasTexture | null = null;
+let cachedMarbleTex: THREE.CanvasTexture | null = null;
+let cachedGoldPlaqueTex: THREE.CanvasTexture | null = null;
+
 export function createCakeSideTextures(
   frostingColor: string,
   spongeColor: string,
   fillingColor: string,
-  semiNaked: boolean
-): {
-  map: THREE.CanvasTexture;
-  bumpMap: THREE.CanvasTexture;
-  roughnessMap: THREE.CanvasTexture;
-} {
-  const w = 1024;
-  const h = 512;
+  semiNaked: boolean,
+  lowDetail = false
+): CakeSideTextureBundle {
+  const key = `${frostingColor}|${spongeColor}|${fillingColor}|${semiNaked ? 1 : 0}|${lowDetail ? 'm' : 'd'}`;
+  const existing = sideTextureCache.get(key);
+  if (existing) return existing;
+
+  const w = lowDetail ? 512 : 1024;
+  const h = lowDetail ? 256 : 512;
+  const scale = lowDetail ? 0.5 : 1;
   const rand = seededRandom(42);
 
   const colorCanvas = document.createElement('canvas');
@@ -50,11 +63,12 @@ export function createCakeSideTextures(
   rCtx.fillRect(0, 0, w, h);
 
   if (semiNaked) {
-    // Rich airy sponge pores & baked golden crumb texture
-    for (let i = 0; i < 6500; i++) {
+    // Rich airy sponge pores & baked golden crumb texture (scaled for fast generation)
+    const poreCount = lowDetail ? 1600 : 4800;
+    for (let i = 0; i < poreCount; i++) {
       const x = rand() * w;
       const y = rand() * h;
-      const r = 0.8 + rand() * 2.5;
+      const r = (0.8 + rand() * 2.5) * scale;
       ctx.fillStyle =
         rand() > 0.45 ? 'rgba(92, 50, 18, 0.24)' : 'rgba(255, 242, 210, 0.24)';
       ctx.beginPath();
@@ -69,7 +83,8 @@ export function createCakeSideTextures(
 
     // Two delicate horizontal berry compote & Chantilly cream seams inside each tier
     [h * 0.34, h * 0.67].forEach((seamY) => {
-      const seamGrad = ctx.createLinearGradient(0, seamY - 26, 0, seamY + 26);
+      const pad = 26 * scale;
+      const seamGrad = ctx.createLinearGradient(0, seamY - pad, 0, seamY + pad);
       seamGrad.addColorStop(0, 'rgba(0,0,0,0)');
       seamGrad.addColorStop(0.28, frostingColor);
       seamGrad.addColorStop(0.46, fillingColor);
@@ -77,25 +92,26 @@ export function createCakeSideTextures(
       seamGrad.addColorStop(0.75, frostingColor);
       seamGrad.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = seamGrad;
-      ctx.fillRect(0, seamY - 26, w, 52);
+      ctx.fillRect(0, seamY - pad, w, pad * 2);
 
       // Wet glossy specular seam in roughness map
       rCtx.fillStyle = '#2d2d2d';
-      rCtx.fillRect(0, seamY - 9, w, 18);
+      rCtx.fillRect(0, seamY - 9 * scale, w, 18 * scale);
     });
 
     // Translucent offset-spatula Chantilly veil over sponge
-    for (let band = 0; band < 20; band++) {
-      const yBase = (band / 20) * h;
-      const opacity = band === 0 || band === 19 ? 0.94 : 0.44 + rand() * 0.46;
+    for (let band = 0; band < 18; band++) {
+      const yBase = (band / 18) * h;
+      const opacity = band === 0 || band === 17 ? 0.94 : 0.44 + rand() * 0.46;
       ctx.save();
       ctx.globalAlpha = opacity;
       ctx.fillStyle = frostingColor;
-      const bandH = 22 + rand() * 26;
+      const bandH = (22 + rand() * 26) * scale;
       ctx.beginPath();
       ctx.moveTo(0, yBase);
-      for (let x = 0; x <= w; x += 32) {
-        const wave = Math.sin((x / w) * Math.PI * 6 + band * 1.1) * 7;
+      const stepX = lowDetail ? 24 : 32;
+      for (let x = 0; x <= w; x += stepX) {
+        const wave = Math.sin((x / w) * Math.PI * 6 + band * 1.1) * 7 * scale;
         ctx.lineTo(x, yBase + wave);
       }
       ctx.lineTo(w, yBase + bandH);
@@ -106,11 +122,12 @@ export function createCakeSideTextures(
     }
 
     // Sculpted thick Chantilly buttercream palette-knife swooshes
-    for (let i = 0; i < 110; i++) {
+    const swooshCount = lowDetail ? 60 : 100;
+    for (let i = 0; i < swooshCount; i++) {
       const x = rand() * w;
-      const y = 16 + rand() * (h - 32);
-      const sw = 54 + rand() * 110;
-      const sh = 16 + rand() * 24;
+      const y = 16 * scale + rand() * (h - 32 * scale);
+      const sw = (54 + rand() * 110) * scale;
+      const sh = (16 + rand() * 24) * scale;
       const rot = (rand() - 0.5) * 0.16;
 
       ctx.save();
@@ -121,7 +138,7 @@ export function createCakeSideTextures(
       ctx.fill();
       ctx.restore();
 
-      const bGrad = bCtx.createRadialGradient(x, y - sh * 0.18, 2, x, y, sw * 0.55);
+      const bGrad = bCtx.createRadialGradient(x, y - sh * 0.18, 1, x, y, sw * 0.55);
       bGrad.addColorStop(0, '#f4f4f4');
       bGrad.addColorStop(0.62, '#b8b8b8');
       bGrad.addColorStop(1, 'rgba(128,128,128,0)');
@@ -137,13 +154,14 @@ export function createCakeSideTextures(
     }
 
     // Real Madagascar vanilla bean specks
-    for (let i = 0; i < 900; i++) {
+    const speckCount = lowDetail ? 360 : 800;
+    for (let i = 0; i < speckCount; i++) {
       ctx.fillStyle = 'rgba(38, 24, 14, 0.36)';
-      ctx.fillRect(rand() * w, rand() * h, 1.6, 1.6);
+      ctx.fillRect(rand() * w, rand() * h, 1.5 * scale, 1.5 * scale);
     }
   } else {
-    // Architectural luxury couture vertical fluted buttercream ribbing + subtle wave sheen
-    const flutes = 96;
+    // Architectural luxury couture vertical fluted buttercream ribbing
+    const flutes = lowDetail ? 64 : 96;
     const fluteW = w / flutes;
     for (let i = 0; i < flutes; i++) {
       const x = i * fluteW;
@@ -163,11 +181,12 @@ export function createCakeSideTextures(
     }
 
     // Fine silky buttercream micro-grain
-    for (let i = 0; i < 420; i++) {
+    const grainCount = lowDetail ? 180 : 380;
+    for (let i = 0; i < grainCount; i++) {
       const x = rand() * w;
       const y = rand() * h;
       rCtx.fillStyle = rand() > 0.5 ? '#5c5c5c' : '#808080';
-      rCtx.fillRect(x, y, 16 + rand() * 32, 2);
+      rCtx.fillRect(x, y, (16 + rand() * 32) * scale, Math.max(1, 2 * scale));
     }
   }
 
@@ -187,10 +206,24 @@ export function createCakeSideTextures(
   roughnessMap.wrapT = THREE.ClampToEdgeWrapping;
   roughnessMap.repeat.set(2, 1);
 
-  return { map, bumpMap, roughnessMap };
+  const bundle = { map, bumpMap, roughnessMap };
+  // Keep cache bounded cleanly
+  if (sideTextureCache.size > 18) {
+    const oldestKey = sideTextureCache.keys().next().value;
+    if (oldestKey) {
+      const old = sideTextureCache.get(oldestKey);
+      old?.map.dispose();
+      old?.bumpMap.dispose();
+      old?.roughnessMap.dispose();
+      sideTextureCache.delete(oldestKey);
+    }
+  }
+  sideTextureCache.set(key, bundle);
+  return bundle;
 }
 
 export function createFrostingTopBump(): THREE.CanvasTexture {
+  if (cachedTopBump) return cachedTopBump;
   const size = 256;
   const canvas = document.createElement('canvas');
   canvas.width = size;
@@ -205,7 +238,7 @@ export function createFrostingTopBump(): THREE.CanvasTexture {
   ctx.strokeStyle = '#cfcfcf';
   ctx.lineWidth = 5;
   ctx.beginPath();
-  for (let t = 0; t < Math.PI * 16; t += 0.08) {
+  for (let t = 0; t < Math.PI * 16; t += 0.1) {
     const r = (t / (Math.PI * 16)) * (size * 0.48);
     const x = cx + Math.cos(t) * r;
     const y = cy + Math.sin(t) * r;
@@ -214,11 +247,13 @@ export function createFrostingTopBump(): THREE.CanvasTexture {
   }
   ctx.stroke();
 
-  return new THREE.CanvasTexture(canvas);
+  cachedTopBump = new THREE.CanvasTexture(canvas);
+  return cachedTopBump;
 }
 
 export function createMarbleTexture(): THREE.CanvasTexture {
-  const size = 512;
+  if (cachedMarbleTex) return cachedMarbleTex;
+  const size = 256;
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
@@ -228,17 +263,17 @@ export function createMarbleTexture(): THREE.CanvasTexture {
   ctx.fillStyle = '#ece6dc';
   ctx.fillRect(0, 0, size, size);
 
-  for (let i = 0; i < 28; i++) {
+  for (let i = 0; i < 24; i++) {
     ctx.strokeStyle =
       i % 3 === 0 ? 'rgba(186, 152, 96, 0.3)' : 'rgba(128, 122, 118, 0.22)';
-    ctx.lineWidth = 0.8 + rand() * 3.4;
+    ctx.lineWidth = 0.6 + rand() * 2.2;
     ctx.beginPath();
     let x = rand() * size;
     let y = 0;
     ctx.moveTo(x, y);
-    for (let step = 0; step < 18; step++) {
-      x += (rand() - 0.48) * 55;
-      y += size / 18;
+    for (let step = 0; step < 14; step++) {
+      x += (rand() - 0.48) * 30;
+      y += size / 14;
       ctx.lineTo(x, y);
     }
     ctx.stroke();
@@ -248,10 +283,12 @@ export function createMarbleTexture(): THREE.CanvasTexture {
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
+  cachedMarbleTex = tex;
   return tex;
 }
 
 export function createGoldPlaqueTexture(): THREE.CanvasTexture {
+  if (cachedGoldPlaqueTex) return cachedGoldPlaqueTex;
   const canvas = document.createElement('canvas');
   canvas.width = 256;
   canvas.height = 128;
@@ -277,5 +314,6 @@ export function createGoldPlaqueTexture(): THREE.CanvasTexture {
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
+  cachedGoldPlaqueTex = tex;
   return tex;
 }

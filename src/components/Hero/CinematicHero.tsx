@@ -6,6 +6,7 @@ import { HeroWebGLScene, type HeroMotionState } from './HeroWebGLScene';
 import { useAtelier } from '../../context/AtelierContext';
 import { useSmoothScroll } from '../../context/SmoothScrollContext';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
+import { useIsMobile, useViewportActive } from '../../hooks/useDevicePerformance';
 import { SHOP_INFO } from '../../data/cakes';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -18,8 +19,14 @@ export function CinematicHero({ ready }: CinematicHeroProps) {
   const { openCustomizer } = useAtelier();
   const { scrollTo } = useSmoothScroll();
   const reducedMotion = useReducedMotion();
+  const isMobile = useIsMobile();
 
   const sectionRef = useRef<HTMLElement>(null);
+  const { isNear: heroNear, isVisible: heroVisible } = useViewportActive(
+    sectionRef,
+    '160px 0px',
+    true
+  );
   const cakeLayerRef = useRef<HTMLDivElement>(null);
   const cakeImgRef = useRef<HTMLImageElement>(null);
   const haloRef = useRef<HTMLDivElement>(null);
@@ -69,7 +76,7 @@ export function CinematicHero({ ready }: CinematicHeroProps) {
           '-=1.15'
         )
         .fromTo(
-          [backCanvasRef.current, frontCanvasRef.current],
+          [backCanvasRef.current, frontCanvasRef.current].filter(Boolean),
           { opacity: 0 },
           { opacity: 1, duration: 1.25 },
           '-=1.0'
@@ -116,7 +123,8 @@ export function CinematicHero({ ready }: CinematicHeroProps) {
   }, [ready, reducedMotion]);
 
   useEffect(() => {
-    if (reducedMotion) return;
+    if (reducedMotion || isMobile || !heroVisible) return;
+    if (typeof window !== 'undefined' && !window.matchMedia('(pointer: fine)').matches) return;
 
     let rafId = 0;
     let targetX = 0;
@@ -156,7 +164,7 @@ export function CinematicHero({ ready }: CinematicHeroProps) {
       window.removeEventListener('mousemove', onMouseMove);
       cancelAnimationFrame(rafId);
     };
-  }, [reducedMotion]);
+  }, [reducedMotion, isMobile, heroVisible]);
 
   useEffect(() => {
     if (reducedMotion || !sectionRef.current) return;
@@ -240,16 +248,16 @@ export function CinematicHero({ ready }: CinematicHeroProps) {
       ref={sectionRef}
       className="relative flex min-h-[100svh] w-full flex-col justify-between overflow-hidden bg-[#060811] pt-24 pb-8 text-[#F7F3EC] md:pt-28 md:pb-10"
     >
-      {/* Lớp 0: Nền đêm sâu, tia spotlight từ đỉnh & vòng hào quang champagne */}
+      {/* Lớp 0: Nền đêm sâu, tia spotlight từ đỉnh & vòng hào quang champagne (không dùng CSS blur nặng trên mobile) */}
       <div className="pointer-events-none absolute inset-0 z-0">
         <div ref={haloRef} className="absolute inset-0 will-change-transform">
           {/* Chùm đèn rọi sân khấu hình nón từ trên cao */}
-          <div className="absolute top-[-10%] left-1/2 h-[78vh] w-[62vw] max-w-[820px] -translate-x-1/2 bg-[radial-gradient(ellipse_at_top,rgba(230,207,163,0.18)_0%,rgba(158,27,50,0.08)_46%,transparent_76%)] blur-2xl" />
+          <div className="absolute top-[-10%] left-1/2 h-[78vh] w-[72vw] max-w-[860px] -translate-x-1/2 bg-[radial-gradient(ellipse_at_top,rgba(230,207,163,0.18)_0%,rgba(158,27,50,0.08)_46%,transparent_76%)] md:blur-xl" />
           {/* Vầng hào quang ấm sau thân bánh */}
-          <div className="animate-slow-pulse absolute top-[44%] left-1/2 h-[540px] w-[540px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,rgba(200,164,100,0.26)_0%,rgba(158,27,50,0.14)_44%,transparent_72%)] blur-2xl sm:h-[700px] sm:w-[700px]" />
+          <div className="animate-slow-pulse absolute top-[44%] left-1/2 h-[540px] w-[540px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,rgba(200,164,100,0.26)_0%,rgba(158,27,50,0.14)_44%,transparent_72%)] sm:h-[700px] sm:w-[700px]" />
           {/* Ánh lụa đỏ hai cánh */}
-          <div className="absolute top-[26%] -left-24 h-[480px] w-[420px] rounded-full bg-[radial-gradient(circle,rgba(158,27,50,0.28)_0%,transparent_70%)] blur-3xl" />
-          <div className="absolute top-[28%] -right-24 h-[480px] w-[420px] rounded-full bg-[radial-gradient(circle,rgba(158,27,50,0.28)_0%,transparent_70%)] blur-3xl" />
+          <div className="absolute top-[26%] -left-24 h-[480px] w-[420px] rounded-full bg-[radial-gradient(circle,rgba(158,27,50,0.28)_0%,transparent_70%)]" />
+          <div className="absolute top-[28%] -right-24 h-[480px] w-[420px] rounded-full bg-[radial-gradient(circle,rgba(158,27,50,0.28)_0%,transparent_70%)]" />
         </div>
         {/* Lưới vi điểm tinh tế & viền vignette sân khấu */}
         <div className="atelier-grain absolute inset-0 opacity-60" />
@@ -272,18 +280,22 @@ export function CinematicHero({ ready }: CinematicHeroProps) {
         </div>
       </div>
 
-      {/* Lớp 1: Ruy băng lụa đỏ viền vàng & trái cây 3D phía sau bánh */}
-      <div
-        ref={backCanvasRef}
-        className="pointer-events-none absolute inset-0 z-10"
-        aria-hidden="true"
-      >
-        <HeroWebGLScene
-          layer="back"
-          motionRef={motionRef}
-          reducedMotion={reducedMotion}
-        />
-      </div>
+      {/* Lớp 1: Ruy băng lụa đỏ & trái cây 3D phía sau bánh (chỉ bật thêm lớp phụ trên desktop; mobile dùng 1 WebGL context duy nhất để mát máy) */}
+      {!isMobile && heroNear && (
+        <div
+          ref={backCanvasRef}
+          className="pointer-events-none absolute inset-0 z-10"
+          aria-hidden="true"
+        >
+          <HeroWebGLScene
+            layer="back"
+            motionRef={motionRef}
+            reducedMotion={reducedMotion}
+            active={heroVisible}
+            isMobile={false}
+          />
+        </div>
+      )}
 
       {/* Lớp 2: Chiếc bánh kem 3 tầng trung tâm cùng bục ánh sáng sân khấu */}
       <div
@@ -292,31 +304,35 @@ export function CinematicHero({ ready }: CinematicHeroProps) {
       >
         <div className="relative flex items-center justify-center">
           {/* Đĩa ánh sáng & bóng tiếp xúc dưới đế obsidian tạo cảm giác đặt trên mặt sân khấu */}
-          <div className="absolute -bottom-5 left-1/2 h-16 w-[88%] -translate-x-1/2 rounded-full bg-black/90 blur-2xl" />
-          <div className="absolute -bottom-2 left-1/2 h-8 w-[64%] -translate-x-1/2 rounded-full border border-[#E6CFA3]/20 bg-[radial-gradient(ellipse_at_center,rgba(230,207,163,0.22)_0%,transparent_72%)] blur-[2px]" />
+          <div className="absolute -bottom-5 left-1/2 h-16 w-[88%] -translate-x-1/2 rounded-full bg-[radial-gradient(ellipse_at_center,rgba(0,0,0,0.92)_0%,transparent_72%)]" />
+          <div className="absolute -bottom-2 left-1/2 h-8 w-[64%] -translate-x-1/2 rounded-full border border-[#E6CFA3]/20 bg-[radial-gradient(ellipse_at_center,rgba(230,207,163,0.22)_0%,transparent_72%)]" />
           <img
             ref={cakeImgRef}
             src="/images/hero-cake-cutout.png"
             alt="Bánh kem 3 tầng kem tươi Chantilly cùng dâu tây, việt quất, mâm xôi và vàng lá 24K của Tiệm Bánh CACAO"
-            className="h-[46vh] max-h-[410px] min-h-[270px] w-auto object-contain drop-shadow-[0_34px_70px_rgba(0,0,0,0.86)] select-none sm:h-[60vh] sm:max-h-[650px] lg:h-[67vh] lg:max-h-[680px]"
+            className="h-[46vh] max-h-[410px] min-h-[270px] w-auto object-contain drop-shadow-[0_24px_48px_rgba(0,0,0,0.84)] select-none sm:h-[60vh] sm:max-h-[650px] lg:h-[67vh] lg:max-h-[680px]"
             loading="eager"
             decoding="sync"
           />
         </div>
       </div>
 
-      {/* Lớp 3: Dải ruy băng lụa đỏ tiền cảnh, trái cây 3D, vàng lá 24K & bụi sáng */}
-      <div
-        ref={frontCanvasRef}
-        className="pointer-events-none absolute inset-0 z-30"
-        aria-hidden="true"
-      >
-        <HeroWebGLScene
-          layer="front"
-          motionRef={motionRef}
-          reducedMotion={reducedMotion}
-        />
-      </div>
+      {/* Lớp 3: Dải ruy băng lụa đỏ tiền cảnh, trái cây 3D & bụi sáng (tự tạm ngưng & giải phóng khi cuộn khỏi Hero) */}
+      {heroNear && (
+        <div
+          ref={frontCanvasRef}
+          className="pointer-events-none absolute inset-0 z-30"
+          aria-hidden="true"
+        >
+          <HeroWebGLScene
+            layer="front"
+            motionRef={motionRef}
+            reducedMotion={reducedMotion}
+            active={heroVisible}
+            isMobile={isMobile}
+          />
+        </div>
+      )}
 
       {/* Lớp chuyển tối mượt phía đáy giúp chữ editorial nổi bật tuyệt đối */}
       <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[35] h-[46%] bg-gradient-to-t from-[#060811] via-[#060811]/74 to-transparent" />
