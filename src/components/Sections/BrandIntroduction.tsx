@@ -47,7 +47,7 @@ export function BrandIntroduction() {
     <section
       ref={sectionRef}
       data-scroll-section
-      className="relative overflow-hidden bg-gradient-to-b from-[#EDE4D5] via-[#E6DAC6] to-[#DFD0B8] py-20 text-[#1A1310] md:py-32 lg:py-40"
+      className="relative overflow-hidden bg-gradient-to-b from-[#EDE4D5] via-[#E6DAC6] to-[#DFD0B8] py-14 text-[#1A1310] sm:py-24 md:py-32 lg:py-40"
     >
       <EditorialBackdrop
         variant="warm-champagne"
@@ -55,20 +55,20 @@ export function BrandIntroduction() {
         sectionCode="01 · TRIẾT LÝ"
       />
 
-      <div className="relative z-10 mx-auto max-w-[1440px] px-5 sm:px-6 md:px-10 lg:px-14">
-        <div className="grid gap-10 lg:grid-cols-12 lg:items-end">
-          <div className="lg:col-span-8">
-            <div data-scroll-text className="flex items-center gap-4">
-              <span data-scroll-rule className="h-[1px] w-10 bg-[#8C162A]" />
-              <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold tracking-[0.26em] text-[#8C162A] uppercase">
-                <Sparkles className="h-3 w-3" />
+      <div className="relative z-10 mx-auto max-w-[1440px] px-4 sm:px-6 md:px-10 lg:px-14">
+        <div className="grid gap-6 sm:gap-10 lg:grid-cols-12 lg:items-end">
+          <div className="min-w-0 lg:col-span-8">
+            <div data-scroll-text className="flex items-center gap-3 sm:gap-4">
+              <span data-scroll-rule className="h-[1px] w-7 shrink-0 bg-[#8C162A] sm:w-10" />
+              <span className="inline-flex items-center gap-1.5 text-[9px] font-semibold tracking-[0.2em] text-[#8C162A] uppercase sm:text-[10px] sm:tracking-[0.26em]">
+                <Sparkles className="h-3 w-3 shrink-0" />
                 Triết Lý Nhà Tiệm Bánh CACAO
               </span>
             </div>
 
             <h2
               data-scroll-headline
-              className="mt-6 font-serif text-[clamp(2.45rem,5.6vw,5.1rem)] leading-[0.96] font-normal tracking-[-0.01em] text-[#1A1310] uppercase"
+              className="mt-4 font-serif text-[clamp(1.85rem,7.2vw,5.1rem)] leading-[0.98] font-normal tracking-[-0.01em] text-[#1A1310] uppercase sm:mt-6 sm:leading-[0.96]"
             >
               <span className="mask-line">
                 <span data-scroll-line className="inline-block">
@@ -106,9 +106,9 @@ export function BrandIntroduction() {
         </div>
 
         {/* Bố cục ảnh biên tập bất đối xứng với khung gallery có chiều sâu */}
-        <div className="mt-14 grid gap-10 lg:mt-24 lg:grid-cols-12 lg:items-start">
+        <div className="mt-10 grid gap-8 sm:mt-14 sm:gap-10 lg:mt-24 lg:grid-cols-12 lg:items-start">
           {/* Trái: Ảnh chế tác thủ công đóng khung cao cấp */}
-          <div className="relative lg:col-span-6">
+          <div className="relative min-w-0 lg:col-span-6">
             <div className="relative border border-[#3C2418]/18 bg-[#F6EFE4]/85 p-2.5 shadow-[0_32px_80px_rgba(36,22,14,0.16)] backdrop-blur-sm sm:p-3.5">
               <span className="pointer-events-none absolute -top-1.5 -left-1.5 h-4 w-4 border-t-2 border-l-2 border-[#8C162A]" />
               <span className="pointer-events-none absolute -right-1.5 -bottom-1.5 h-4 w-4 border-r-2 border-b-2 border-[#8C162A]" />
@@ -152,7 +152,7 @@ export function BrandIntroduction() {
           </div>
 
           {/* Phải: Triết lý, chỉ số & ảnh cắt lớp */}
-          <div className="flex flex-col justify-between gap-9 lg:col-span-5 lg:col-start-8 lg:pt-12">
+          <div className="flex min-w-0 flex-col justify-between gap-7 sm:gap-9 lg:col-span-5 lg:col-start-8 lg:pt-12">
             <div data-scroll-text className="space-y-5">
               <span className="font-serif text-6xl leading-none font-light text-[#8C162A]/35">
                 “

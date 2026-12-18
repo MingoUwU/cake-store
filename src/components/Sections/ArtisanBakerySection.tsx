@@ -102,20 +102,20 @@ export function ArtisanBakerySection() {
         </div>
       </div>
 
-      <div className="relative z-10 mx-auto max-w-[1440px] px-5 py-20 sm:px-6 md:px-10 md:py-32 lg:px-14 lg:py-36">
+      <div className="relative z-10 mx-auto max-w-[1440px] px-4 py-14 sm:px-6 sm:py-24 md:px-10 md:py-32 lg:px-14 lg:py-36">
         {/* Header Editorial */}
-        <div className="grid gap-8 border-b border-[#141214]/15 pb-10 lg:grid-cols-12 lg:items-end">
-          <div className="lg:col-span-7">
-            <div data-scroll-text className="flex items-center gap-4">
-              <span data-scroll-rule className="h-[1px] w-10 bg-[#9E1B32]" />
-              <span className="inline-flex items-center gap-2 text-[10px] font-semibold tracking-[0.26em] text-[#9E1B32] uppercase">
-                <Flame className="h-3.5 w-3.5" />
-                Hơn Cả Bánh Kem · Ra Lò Nóng Hổi Mỗi Sáng
+        <div className="grid gap-5 border-b border-[#141214]/15 pb-7 sm:gap-8 sm:pb-10 lg:grid-cols-12 lg:items-end">
+          <div className="min-w-0 lg:col-span-7">
+            <div data-scroll-text className="flex items-center gap-3 sm:gap-4">
+              <span data-scroll-rule className="h-[1px] w-7 shrink-0 bg-[#9E1B32] sm:w-10" />
+              <span className="inline-flex items-center gap-1.5 text-[9px] font-semibold tracking-[0.2em] text-[#9E1B32] uppercase sm:gap-2 sm:text-[10px] sm:tracking-[0.26em]">
+                <Flame className="h-3.5 w-3.5 shrink-0" />
+                Hơn Cả Bánh Kem · Ra Lò Nóng Mỗi Sáng
               </span>
             </div>
             <h2
               data-scroll-headline
-              className="mt-5 font-serif text-[clamp(2.5rem,5vw,4.5rem)] leading-[0.96] font-normal uppercase"
+              className="mt-3.5 font-serif text-[clamp(1.85rem,7.2vw,4.5rem)] leading-[0.98] font-normal uppercase sm:mt-5 sm:leading-[0.96]"
             >
               <span className="mask-line">
                 <span data-scroll-line className="inline-block">
@@ -125,8 +125,8 @@ export function ArtisanBakerySection() {
             </h2>
           </div>
 
-          <div data-scroll-text data-scroll-delay="0.1" className="lg:col-span-5">
-            <p className="text-sm leading-relaxed text-[#58514D]">
+          <div data-scroll-text data-scroll-delay="0.1" className="min-w-0 lg:col-span-5">
+            <p className="text-xs leading-relaxed text-[#58514D] sm:text-sm">
               Bên cạnh bánh kem nghệ thuật, <strong className="font-semibold text-[#141214]">Tiệm Bánh CACAO</strong> còn đỏ lửa mỗi sáng với bánh mỳ ngũ cốc hạt, dừa lá dứa, hoa cúc bơ Pháp, su kem mát lạnh, ốc quế nhân kem, bánh mỳ xúc xích và pizza handmade tươi — 100% không chất bảo quản.
             </p>
           </div>
@@ -162,8 +162,8 @@ export function ArtisanBakerySection() {
         </div>
 
         {/* Bộ lọc danh mục trượt ngang 1 dòng trên mobile */}
-        <div data-scroll-text className="mt-7 flex flex-col gap-3 sm:mt-8 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-4">
-          <div className="no-scrollbar -mx-6 flex flex-nowrap gap-2 overflow-x-auto px-6 pb-1 sm:mx-0 sm:flex-wrap sm:gap-2.5 sm:overflow-visible sm:px-0">
+        <div data-scroll-text className="mt-6 flex flex-col gap-3 sm:mt-8 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-4">
+          <div className="no-scrollbar -mx-4 flex flex-nowrap gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:gap-2.5 sm:overflow-visible sm:px-0">
             {BAKERY_TABS.map((tab) => {
               const active = tab === activeTab;
               return (

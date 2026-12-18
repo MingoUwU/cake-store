@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Canvas } from '@react-three/fiber';
+import { Canvas, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import { X, Sparkles, ShoppingBag, Check } from 'lucide-react';
@@ -8,6 +8,20 @@ import { RealisticCake3D, CakeStudioLighting } from './Three/RealisticCake3D';
 import { WebGLErrorBoundary } from './Three/WebGLErrorBoundary';
 import { useAtelier } from '../context/AtelierContext';
 import { useReducedMotion } from '../hooks/useReducedMotion';
+
+function ResponsiveModalCamera() {
+  const { camera, size } = useThree();
+
+  useEffect(() => {
+    const isShortMobile = size.height < 280 || size.width < 520;
+    const dist = isShortMobile ? 6.4 : 5.4;
+    camera.position.set(0, 0.9, dist);
+    camera.lookAt(0, -0.05, 0);
+    camera.updateProjectionMatrix();
+  }, [camera, size.width, size.height]);
+
+  return null;
+}
 
 const SPONGE_OPTIONS = [
   { label: 'Vani Bông Lan Mềm', spongeColor: '#DFAF69', fillingColor: '#8E172E' },
@@ -118,7 +132,7 @@ export function CustomCakeModal() {
         </button>
 
         {/* Trái (Mobile ghim cố định trên cùng 34dvh): Khung Xem 3D Trực Tiếp */}
-        <div className="relative flex h-[34dvh] min-h-[230px] shrink-0 flex-col justify-between bg-gradient-to-b from-[#131726] via-[#0A0C16] to-[#060811] lg:col-span-6 lg:h-auto lg:min-h-[640px]">
+        <div className="relative flex h-[34dvh] min-h-[225px] min-w-0 shrink-0 flex-col justify-between bg-gradient-to-b from-[#131726] via-[#0A0C16] to-[#060811] lg:col-span-6 lg:h-auto lg:min-h-[640px]">
           <div className="flex items-center justify-between border-b border-white/10 px-4 py-2.5 sm:px-6 sm:py-4">
             <div className="flex items-center gap-2 text-[9px] tracking-[0.16em] text-[#E6CFA3] uppercase sm:text-[10px] sm:tracking-[0.2em]">
               <Sparkles className="h-3.5 w-3.5" />
@@ -126,35 +140,38 @@ export function CustomCakeModal() {
             </div>
           </div>
 
-          <div className="relative w-full flex-1 cursor-grab active:cursor-grabbing">
-            <WebGLErrorBoundary>
-              <Canvas
-                shadows
-                dpr={[1, 2]}
-                camera={{ position: [0, 0.9, 5.4], fov: 36 }}
-                gl={{
-                  antialias: true,
-                  toneMapping: THREE.ACESFilmicToneMapping,
-                  toneMappingExposure: 1.1,
-                }}
-              >
-                <CakeStudioLighting mood="noir" />
-                <RealisticCake3D
-                  config={config}
-                  autoRotate={!reducedMotion}
-                  reducedMotion={reducedMotion}
-                />
-                <OrbitControls
-                  enablePan={false}
-                  enableZoom
-                  minDistance={3.2}
-                  maxDistance={7.4}
-                  minPolarAngle={Math.PI * 0.16}
-                  maxPolarAngle={Math.PI * 0.56}
-                  enableDamping
-                />
-              </Canvas>
-            </WebGLErrorBoundary>
+          <div className="relative w-full flex-1 overflow-hidden cursor-grab active:cursor-grabbing">
+            <div className="absolute inset-0">
+              <WebGLErrorBoundary>
+                <Canvas
+                  shadows
+                  dpr={[1, 2]}
+                  camera={{ position: [0, 0.9, 5.4], fov: 36 }}
+                  gl={{
+                    antialias: true,
+                    toneMapping: THREE.ACESFilmicToneMapping,
+                    toneMappingExposure: 1.1,
+                  }}
+                >
+                  <ResponsiveModalCamera />
+                  <CakeStudioLighting mood="noir" />
+                  <RealisticCake3D
+                    config={config}
+                    autoRotate={!reducedMotion}
+                    reducedMotion={reducedMotion}
+                  />
+                  <OrbitControls
+                    enablePan={false}
+                    enableZoom
+                    minDistance={3.2}
+                    maxDistance={8.5}
+                    minPolarAngle={Math.PI * 0.16}
+                    maxPolarAngle={Math.PI * 0.56}
+                    enableDamping
+                  />
+                </Canvas>
+              </WebGLErrorBoundary>
+            </div>
           </div>
 
           <div className="flex items-center justify-between border-t border-white/10 bg-[#060811]/90 px-4 py-2.5 sm:px-6 sm:py-4">

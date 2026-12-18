@@ -259,7 +259,7 @@ export function SignatureCollection() {
       id="collection"
       ref={sectionRef}
       data-scroll-section
-      className="relative overflow-hidden bg-gradient-to-b from-[#130B0F] via-[#0E090D] to-[#140B0F] py-24 text-[#F7F3EC] md:py-32 lg:py-40"
+      className="relative overflow-hidden bg-gradient-to-b from-[#130B0F] via-[#0E090D] to-[#140B0F] py-14 text-[#F7F3EC] sm:py-24 md:py-32 lg:py-40"
     >
       <EditorialBackdrop
         variant="dark-cacao"
@@ -267,18 +267,18 @@ export function SignatureCollection() {
         sectionCode="02 · BÁNH KEM"
       />
 
-      <div className="relative z-10 mx-auto max-w-[1440px] px-5 sm:px-6 md:px-10 lg:px-14">
-        <div className="flex flex-col justify-between gap-8 border-b border-[#C8A464]/20 pb-10 lg:flex-row lg:items-end">
-          <div>
-            <div data-scroll-text className="flex items-center gap-4">
-              <span data-scroll-rule className="h-[1px] w-10 bg-[#C8A464]" />
-              <span className="text-[10px] font-semibold tracking-[0.26em] text-[#E6CFA3] uppercase">
-                Bộ Sưu Tập Bánh Kem &amp; Mousse · Ảnh Thật Tại Tiệm
+      <div className="relative z-10 mx-auto max-w-[1440px] px-4 sm:px-6 md:px-10 lg:px-14">
+        <div className="flex flex-col justify-between gap-5 border-b border-[#C8A464]/20 pb-7 sm:gap-8 sm:pb-10 lg:flex-row lg:items-end">
+          <div className="min-w-0">
+            <div data-scroll-text className="flex items-center gap-3 sm:gap-4">
+              <span data-scroll-rule className="h-[1px] w-7 shrink-0 bg-[#C8A464] sm:w-10" />
+              <span className="text-[9px] font-semibold tracking-[0.2em] text-[#E6CFA3] uppercase sm:text-[10px] sm:tracking-[0.26em]">
+                Bộ Sưu Tập Bánh Kem &amp; Mousse · Ảnh Thật
               </span>
             </div>
             <h2
               data-scroll-headline
-              className="mt-5 font-serif text-[clamp(2.4rem,5vw,4.5rem)] leading-[0.98] font-normal tracking-[-0.01em] uppercase"
+              className="mt-3.5 font-serif text-[clamp(1.85rem,7.2vw,4.5rem)] leading-[1] font-normal tracking-[-0.01em] uppercase sm:mt-5 sm:leading-[0.98]"
             >
               <span className="mask-line">
                 <span data-scroll-line className="inline-block">
@@ -303,7 +303,7 @@ export function SignatureCollection() {
         {/* Bộ lọc trượt ngang 1 hàng mượt trên mobile */}
         <div
           data-scroll-text
-          className="no-scrollbar -mx-5 mt-7 flex flex-nowrap items-center gap-2 overflow-x-auto px-5 pb-1 sm:mx-0 sm:mt-8 sm:flex-wrap sm:gap-2.5 sm:overflow-visible sm:px-0"
+          className="no-scrollbar -mx-4 mt-6 flex flex-nowrap items-center gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:mt-8 sm:flex-wrap sm:gap-2.5 sm:overflow-visible sm:px-0"
         >
           {CATEGORIES.map((category) => {
             const active = category === activeCategory;

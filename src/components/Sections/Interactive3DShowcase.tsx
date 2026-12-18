@@ -87,26 +87,44 @@ function SmoothCameraRig({
   controlsRef: React.RefObject<OrbitControlsImpl | null>;
   resetTick: number;
 }) {
-  const { camera } = useThree();
+  const { camera, size } = useThree();
   const desiredPos = useRef(new THREE.Vector3(...preset.position));
   const desiredTarget = useRef(new THREE.Vector3(...preset.target));
   const animating = useRef(false);
+  const initialized = useRef(false);
+
+  const aspect = size.width / Math.max(1, size.height);
+  const narrowBoost = size.width < 640 ? 1.28 : 1;
+  const aspectBoost = aspect < 1.35 ? 1.35 / Math.max(0.68, aspect) : 1;
+  const mobileZoomMultiplier = Math.min(1.58, Math.max(narrowBoost, aspectBoost));
 
   useEffect(() => {
     const base = new THREE.Vector3(...preset.position);
     const tgt = new THREE.Vector3(...preset.target);
     const dir = base.clone().sub(tgt).normalize();
-    const dist = Math.max(2.3, Math.min(7.5, base.distanceTo(tgt) + zoomOffset));
+    const scaledBaseDist = base.distanceTo(tgt) * mobileZoomMultiplier;
+    const dist = Math.max(2.6, Math.min(9.5, scaledBaseDist + zoomOffset));
     desiredPos.current.copy(tgt).addScaledVector(dir, dist);
     desiredTarget.current.copy(tgt);
-    animating.current = true;
-  }, [preset, zoomOffset, resetTick]);
+
+    if (!initialized.current) {
+      initialized.current = true;
+      camera.position.copy(desiredPos.current);
+      if (controlsRef.current) {
+        controlsRef.current.target.copy(desiredTarget.current);
+        controlsRef.current.update();
+      }
+      animating.current = false;
+    } else {
+      animating.current = true;
+    }
+  }, [preset, zoomOffset, resetTick, mobileZoomMultiplier, camera, controlsRef]);
 
   useFrame(() => {
     if (!animating.current) return;
-    camera.position.lerp(desiredPos.current, 0.08);
+    camera.position.lerp(desiredPos.current, 0.1);
     if (controlsRef.current) {
-      controlsRef.current.target.lerp(desiredTarget.current, 0.08);
+      controlsRef.current.target.lerp(desiredTarget.current, 0.1);
       controlsRef.current.update();
     }
     if (camera.position.distanceTo(desiredPos.current) < 0.025) {
@@ -134,21 +152,20 @@ function InteractiveHotspots({
             key={preset.id}
             position={preset.hotspotPos}
             center
-            distanceFactor={6}
             zIndexRange={[15, 0]}
           >
             <button
               type="button"
               onClick={() => onSelect(idx)}
-              className={`group flex items-center gap-1.5 rounded-full border px-2 py-1 text-[9px] font-medium tracking-[0.14em] whitespace-nowrap backdrop-blur-md transition-all duration-300 cursor-pointer ${
+              className={`group flex items-center gap-1 rounded-full border px-2 py-0.5 text-[9px] font-medium tracking-[0.12em] whitespace-nowrap backdrop-blur-md transition-all duration-300 cursor-pointer sm:gap-1.5 sm:px-2.5 sm:py-1 sm:text-[10px] ${
                 isSelected
-                  ? 'border-[#E6CFA3] bg-[#9E1B32]/92 text-[#FFF8EE] shadow-[0_0_24px_rgba(200,164,100,0.65)] scale-105'
-                  : 'border-[#E6CFA3]/60 bg-[#060811]/78 text-[#E6CFA3] hover:border-[#E6CFA3] hover:bg-[#060811]/95'
+                  ? 'border-[#E6CFA3] bg-[#9E1B32]/92 text-[#FFF8EE] shadow-[0_0_20px_rgba(200,164,100,0.6)] scale-105'
+                  : 'border-[#E6CFA3]/60 bg-[#060811]/82 text-[#E6CFA3] hover:border-[#E6CFA3] hover:bg-[#060811]/95'
               }`}
             >
-              <span className="relative flex h-2 w-2">
+              <span className="relative flex h-1.5 w-1.5 sm:h-2 sm:w-2">
                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#E6CFA3] opacity-70" />
-                <span className="relative inline-flex h-2 w-2 rounded-full bg-[#E6CFA3]" />
+                <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-[#E6CFA3] sm:h-2 sm:w-2" />
               </span>
               <span>{preset.code}</span>
               <span className="hidden sm:inline">{preset.label}</span>
@@ -214,7 +231,7 @@ export function Interactive3DShowcase() {
       id="showcase-3d"
       ref={sectionRef}
       data-scroll-section
-      className="relative overflow-hidden bg-[#060811] py-24 text-[#F7F3EC] md:py-32 lg:py-36"
+      className="relative overflow-hidden bg-[#060811] py-14 text-[#F7F3EC] sm:py-24 md:py-32 lg:py-36"
     >
       {/* Nền ánh sáng triển lãm đa tầng */}
       <div
@@ -224,19 +241,19 @@ export function Interactive3DShowcase() {
       <div className="atelier-grain pointer-events-none absolute inset-0 opacity-50" />
       <div className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-[#C8A464]/45 to-transparent" />
 
-      <div className="relative mx-auto max-w-[1440px] px-6 md:px-10 lg:px-14">
+      <div className="relative mx-auto max-w-[1440px] px-4 sm:px-6 md:px-10 lg:px-14">
         {/* Tiêu đề biên tập */}
-        <div className="grid gap-8 lg:grid-cols-12 lg:items-end">
-          <div className="lg:col-span-7">
-            <div data-scroll-text className="flex items-center gap-4">
-              <span data-scroll-rule className="h-[1px] w-10 bg-[#C8A464]" />
-              <span className="text-[10px] font-medium tracking-[0.28em] text-[#E6CFA3] uppercase">
-                Phòng Triển Lãm 3D Tương Tác · Tiệm Bánh CACAO
+        <div className="grid gap-4 sm:gap-8 lg:grid-cols-12 lg:items-end">
+          <div className="min-w-0 lg:col-span-7">
+            <div data-scroll-text className="flex items-center gap-3 sm:gap-4">
+              <span data-scroll-rule className="h-[1px] w-7 shrink-0 bg-[#C8A464] sm:w-10" />
+              <span className="text-[9px] font-medium tracking-[0.2em] text-[#E6CFA3] uppercase sm:text-[10px] sm:tracking-[0.28em]">
+                Phòng Triển Lãm 3D · Tiệm Bánh CACAO
               </span>
             </div>
             <h2
               data-scroll-headline
-              className="mt-5 font-serif text-[clamp(2.4rem,5vw,4.5rem)] leading-[0.98] font-normal uppercase"
+              className="mt-3.5 font-serif text-[clamp(1.75rem,7vw,4.5rem)] leading-[1.02] font-normal uppercase sm:mt-5 sm:leading-[0.98]"
             >
               <span className="mask-line">
                 <span data-scroll-line className="inline-block">
@@ -246,87 +263,87 @@ export function Interactive3DShowcase() {
             </h2>
           </div>
 
-          <div data-scroll-text data-scroll-delay="0.1" className="lg:col-span-5 lg:text-right">
-            <p className="text-sm leading-relaxed text-white/65">
+          <div data-scroll-text data-scroll-delay="0.1" className="min-w-0 lg:col-span-5 lg:text-right">
+            <p className="text-xs leading-relaxed text-white/65 sm:text-sm">
               Chạm vào các điểm sáng 3D ngay trên thân bánh hoặc kéo xoay 360° để soi rõ từng cánh hoa kem, ruy băng lụa đỏ thắt nơ, cánh socola và lớp sốt chảy.
             </p>
           </div>
         </div>
 
         {/* Khung Triển Lãm Chính */}
-        <div className="mt-10 grid gap-6 sm:mt-12 sm:gap-8 lg:grid-cols-12 lg:items-stretch">
+        <div className="mt-7 grid gap-5 sm:mt-12 sm:gap-8 lg:grid-cols-12 lg:items-stretch">
           {/* Cột Trái (Mobile xếp dưới Sân khấu 3D): Hồ Sơ Tác Phẩm & Swatch Hộp Trang Sức */}
-          <div className="order-2 flex flex-col justify-between gap-6 lg:order-1 lg:col-span-4">
+          <div className="order-2 flex min-w-0 flex-col justify-between gap-5 sm:gap-6 lg:order-1 lg:col-span-4">
             <div
               data-scroll-text
-              className="relative overflow-hidden border border-[#C8A464]/25 bg-gradient-to-b from-white/[0.045] to-white/[0.015] p-6 shadow-[0_24px_70px_rgba(0,0,0,0.45)] backdrop-blur-md sm:p-7"
+              className="relative overflow-hidden border border-[#C8A464]/25 bg-gradient-to-b from-white/[0.045] to-white/[0.015] p-4 shadow-[0_24px_70px_rgba(0,0,0,0.45)] backdrop-blur-md sm:p-7"
             >
               {/* Viền góc vàng kiến trúc */}
-              <span className="pointer-events-none absolute top-0 left-0 h-4 w-4 border-t border-l border-[#C8A464]/70" />
-              <span className="pointer-events-none absolute right-0 bottom-0 h-4 w-4 border-r border-b border-[#C8A464]/70" />
+              <span className="pointer-events-none absolute top-0 left-0 h-3.5 w-3.5 border-t border-l border-[#C8A464]/70 sm:h-4 sm:w-4" />
+              <span className="pointer-events-none absolute right-0 bottom-0 h-3.5 w-3.5 border-r border-b border-[#C8A464]/70 sm:h-4 sm:w-4" />
 
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[10px] font-medium tracking-[0.22em] text-[#C8A464] uppercase">
+                <span className="truncate text-[9px] font-medium tracking-[0.18em] text-[#C8A464] uppercase sm:text-[10px] sm:tracking-[0.22em]">
                   {activeVariant.edition}
                 </span>
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#C8A464]/30 bg-[#C8A464]/10 px-2.5 py-0.5 text-[9px] tracking-[0.14em] text-[#E6CFA3] uppercase">
+                <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#C8A464]/30 bg-[#C8A464]/10 px-2 py-0.5 text-[9px] tracking-[0.12em] text-[#E6CFA3] uppercase sm:gap-1.5 sm:px-2.5">
                   <Layers className="h-3 w-3" />
                   {activeVariant.tiers} Tầng
                 </span>
               </div>
 
-              <h3 className="mt-3 font-serif text-3xl leading-tight font-normal text-[#F7F3EC]">
+              <h3 className="mt-2.5 font-serif text-2xl leading-tight font-normal text-[#F7F3EC] sm:mt-3 sm:text-3xl">
                 {activeVariant.name}
               </h3>
-              <p className="mt-3 text-xs leading-relaxed text-white/70">
+              <p className="mt-2 text-xs leading-relaxed text-white/70 sm:mt-3">
                 {activeVariant.tagline}
               </p>
 
               {/* Cấu trúc tầng bánh */}
-              <div className="mt-5 space-y-2 border-y border-white/10 py-4 text-[11px]">
-                <div className="flex items-center justify-between">
+              <div className="mt-4 space-y-1.5 border-y border-white/10 py-3 text-[11px] sm:mt-5 sm:space-y-2 sm:py-4">
+                <div className="flex items-center justify-between gap-2">
                   <span className="text-white/45">Bề mặt kem</span>
-                  <span className="font-medium text-[#F7F3EC]">
+                  <span className="text-right font-medium text-[#F7F3EC]">
                     {activeVariant.semiNaked ? 'Trét mộc Chantilly lộ cốt' : 'Sọc đứng couture mịn lụa'}
                   </span>
                 </div>
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <span className="text-white/45">Điểm nhấn</span>
-                  <span className="font-medium text-[#E6CFA3]">
+                  <span className="text-right font-medium text-[#E6CFA3]">
                     Ruy băng lụa đỏ · Vàng lá 24K
                   </span>
                 </div>
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <span className="text-white/45">Quy mô phục vụ</span>
-                  <span className="font-medium text-[#F7F3EC]">45 – 60 khách tiệc</span>
+                  <span className="text-right font-medium text-[#F7F3EC]">45 – 60 khách tiệc</span>
                 </div>
               </div>
 
-              <div className="mt-4 flex flex-wrap gap-1.5">
+              <div className="mt-3.5 flex flex-wrap gap-1.5 sm:mt-4">
                 {activeVariant.notes.map((note) => (
                   <span
                     key={note}
-                    className="border border-white/12 bg-[#060811]/60 px-2.5 py-1 text-[10px] tracking-wide text-[#E6CFA3]"
+                    className="border border-white/12 bg-[#060811]/60 px-2 py-0.5 text-[9px] tracking-wide text-[#E6CFA3] sm:px-2.5 sm:py-1 sm:text-[10px]"
                   >
                     {note}
                   </span>
                 ))}
               </div>
 
-              <div className="mt-6 flex items-baseline justify-between gap-3 pt-2">
-                <div>
-                  <span className="block text-[9px] tracking-[0.18em] text-white/45 uppercase">
+              <div className="mt-5 flex flex-col gap-3 pt-1 sm:mt-6 sm:flex-row sm:items-baseline sm:justify-between sm:pt-2">
+                <div className="flex items-baseline justify-between sm:block">
+                  <span className="text-[9px] tracking-[0.18em] text-white/45 uppercase sm:block">
                     Giá Tham Khảo
                   </span>
-                  <span className="font-serif text-3xl text-[#E6CFA3]">
+                  <span className="font-serif text-2xl text-[#E6CFA3] sm:text-3xl">
                     {formatVND(activeVariant.price)}
                   </span>
                 </div>
-                <div className="flex gap-2">
+                <div className="grid grid-cols-2 gap-2 sm:flex">
                   <button
                     type="button"
                     onClick={() => openCustomizer(activeVariant)}
-                    className="inline-flex items-center gap-1.5 border border-[#E6CFA3]/35 bg-white/[0.03] px-3.5 py-2.5 text-[10px] tracking-[0.14em] text-white/90 uppercase transition-colors hover:border-[#E6CFA3] hover:text-[#E6CFA3] cursor-pointer"
+                    className="inline-flex items-center justify-center gap-1.5 border border-[#E6CFA3]/35 bg-white/[0.03] px-3 py-2.5 text-[10px] tracking-[0.12em] text-white/90 uppercase transition-colors hover:border-[#E6CFA3] hover:text-[#E6CFA3] cursor-pointer sm:px-3.5 sm:tracking-[0.14em]"
                   >
                     <Sparkles className="h-3.5 w-3.5" />
                     Tùy Chỉnh
@@ -334,7 +351,7 @@ export function Interactive3DShowcase() {
                   <button
                     type="button"
                     onClick={handleOrderVariant}
-                    className="btn-sheen inline-flex items-center gap-1.5 bg-[#9E1B32] px-4 py-2.5 text-[10px] font-medium tracking-[0.14em] text-white uppercase shadow-[0_10px_28px_rgba(158,27,50,0.45)] transition-colors hover:bg-[#b5223c] cursor-pointer"
+                    className="btn-sheen inline-flex items-center justify-center gap-1.5 bg-[#9E1B32] px-3 py-2.5 text-[10px] font-medium tracking-[0.12em] text-white uppercase shadow-[0_10px_28px_rgba(158,27,50,0.45)] transition-colors hover:bg-[#b5223c] cursor-pointer sm:px-4 sm:tracking-[0.14em]"
                   >
                     <ShoppingBag className="h-3.5 w-3.5" />
                     Đặt Bánh
@@ -345,11 +362,11 @@ export function Interactive3DShowcase() {
 
             {/* 4 Phiên Bản Dạng Jewel Swatches */}
             <div>
-              <div className="mb-3 flex items-center justify-between text-[10px] tracking-[0.2em] text-white/50 uppercase">
+              <div className="mb-2.5 flex items-center justify-between text-[10px] tracking-[0.18em] text-white/50 uppercase sm:mb-3 sm:tracking-[0.2em]">
                 <span>Chọn Phiên Bản Trưng Bày</span>
                 <span className="font-mono text-[#E6CFA3]">0{variantIdx + 1} / 04</span>
               </div>
-              <div data-scroll-stagger-group className="grid grid-cols-2 gap-2.5">
+              <div data-scroll-stagger-group className="grid grid-cols-2 gap-2 sm:gap-2.5">
                 {SHOWCASE_3D_VARIANTS.map((variant, idx) => {
                   const active = idx === variantIdx;
                   return (
@@ -358,7 +375,7 @@ export function Interactive3DShowcase() {
                       type="button"
                       data-scroll-stagger-item
                       onClick={() => setVariantIdx(idx)}
-                      className={`group relative overflow-hidden border p-3.5 text-left transition-all duration-300 cursor-pointer ${
+                      className={`group relative overflow-hidden border p-2.5 text-left transition-all duration-300 cursor-pointer sm:p-3.5 ${
                         active
                           ? 'border-[#C8A464] bg-gradient-to-br from-[#C8A464]/18 to-[#9E1B32]/12 shadow-[0_12px_30px_rgba(0,0,0,0.35)]'
                           : 'border-white/10 bg-white/[0.02] hover:border-white/30 hover:bg-white/[0.04]'
@@ -370,19 +387,19 @@ export function Interactive3DShowcase() {
                       <div className="flex items-center justify-between">
                         <div className="flex items-center -space-x-1">
                           <span
-                            className="h-4 w-4 rounded-full ring-2 ring-[#060811]"
+                            className="h-3.5 w-3.5 rounded-full ring-2 ring-[#060811] sm:h-4 sm:w-4"
                             style={{ backgroundColor: variant.frostingColor }}
                           />
                           <span
-                            className="h-4 w-4 rounded-full ring-2 ring-[#060811]"
+                            className="h-3.5 w-3.5 rounded-full ring-2 ring-[#060811] sm:h-4 sm:w-4"
                             style={{ backgroundColor: variant.dripColor }}
                           />
                         </div>
-                        <span className="font-mono text-[10px] text-white/45">
+                        <span className="font-mono text-[9px] text-white/45 sm:text-[10px]">
                           0{idx + 1}
                         </span>
                       </div>
-                      <span className="mt-2.5 block font-serif text-base leading-tight text-[#F7F3EC]">
+                      <span className="mt-2 block truncate font-serif text-sm leading-tight text-[#F7F3EC] sm:mt-2.5 sm:text-base">
                         {variant.name}
                       </span>
                       <span className="mt-0.5 block text-[10px] text-[#E6CFA3]/85">
@@ -398,49 +415,49 @@ export function Interactive3DShowcase() {
           {/* Cột Phải (Mobile hiển thị ĐẦU TIÊN): Sân Khấu 3D Đẳng Cấp Phòng Triển Lãm */}
           <div
             data-scroll-text
-            className="order-1 relative flex flex-col overflow-hidden border border-[#C8A464]/22 bg-[radial-gradient(ellipse_at_top,#171B2E_0%,#0B0E1A_48%,#05070E_100%)] shadow-[0_32px_100px_rgba(0,0,0,0.65)] lg:order-2 lg:col-span-8"
+            className="order-1 relative flex min-w-0 flex-col overflow-hidden border border-[#C8A464]/22 bg-[radial-gradient(ellipse_at_top,#171B2E_0%,#0B0E1A_48%,#05070E_100%)] shadow-[0_32px_100px_rgba(0,0,0,0.65)] lg:order-2 lg:col-span-8"
           >
             {/* 4 Góc Ống Ngắm Vàng Kiến Trúc */}
-            <span className="pointer-events-none absolute top-3 left-3 z-20 h-4 w-4 border-t border-l border-[#C8A464]/50" />
-            <span className="pointer-events-none absolute top-3 right-3 z-20 h-4 w-4 border-t border-r border-[#C8A464]/50" />
+            <span className="pointer-events-none absolute top-2.5 left-2.5 z-20 h-3.5 w-3.5 border-t border-l border-[#C8A464]/50 sm:top-3 sm:left-3 sm:h-4 sm:w-4" />
+            <span className="pointer-events-none absolute top-2.5 right-2.5 z-20 h-3.5 w-3.5 border-t border-r border-[#C8A464]/50 sm:top-3 sm:right-3 sm:h-4 sm:w-4" />
 
             {/* Chữ nền kiến trúc khổng lồ trôi theo cuộn */}
-            <div className="pointer-events-none absolute inset-x-0 top-14 flex justify-center overflow-hidden select-none">
+            <div className="pointer-events-none absolute inset-x-0 top-12 flex justify-center overflow-hidden select-none sm:top-14">
               <span
                 data-scroll-drift="8"
-                className="font-serif text-[clamp(3.2rem,9.5vw,7.8rem)] leading-none font-normal tracking-[0.14em] text-stroke-gold uppercase whitespace-nowrap will-change-transform"
+                className="font-serif text-[clamp(2.2rem,9.5vw,7.8rem)] leading-none font-normal tracking-[0.14em] text-stroke-gold uppercase whitespace-nowrap will-change-transform"
               >
                 TIỆM BÁNH CACAO
               </span>
             </div>
 
             {/* HUD Thanh Trên */}
-            <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 border-b border-white/10 bg-[#060811]/45 px-5 py-3.5 backdrop-blur-md">
-              <div className="flex items-center gap-2.5 text-[10px] tracking-[0.2em] text-[#E6CFA3] uppercase">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#E6CFA3] shadow-[0_0_8px_#E6CFA3]" />
-                <Eye className="h-3.5 w-3.5" />
-                <span>Trưng Bày 3D Thực Tế · Kéo Xoay 360°</span>
+            <div className="relative z-10 flex flex-col gap-2 border-b border-white/10 bg-[#060811]/55 px-3.5 py-2.5 backdrop-blur-md sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3 sm:px-5 sm:py-3.5">
+              <div className="flex items-center gap-2 text-[9px] tracking-[0.16em] text-[#E6CFA3] uppercase sm:gap-2.5 sm:text-[10px] sm:tracking-[0.2em]">
+                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#E6CFA3] shadow-[0_0_8px_#E6CFA3]" />
+                <Eye className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">Trưng Bày 3D · Kéo Xoay 360°</span>
               </div>
 
-              <div className="flex flex-wrap items-center gap-1.5">
+              <div className="no-scrollbar flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible sm:pb-0">
                 <button
                   type="button"
                   onClick={() => setShowHotspots((v) => !v)}
-                  className={`inline-flex items-center gap-1 px-2.5 py-1 text-[9px] tracking-[0.12em] uppercase transition-colors cursor-pointer ${
+                  className={`inline-flex shrink-0 items-center gap-1 px-2 py-1 text-[9px] tracking-[0.1em] uppercase transition-colors cursor-pointer sm:px-2.5 sm:tracking-[0.12em] ${
                     showHotspots
                       ? 'border border-[#C8A464]/60 bg-[#C8A464]/18 text-[#E6CFA3]'
                       : 'border border-white/12 text-white/55 hover:text-white'
                   }`}
                 >
                   <Crosshair className="h-2.5 w-2.5" />
-                  Điểm Soi 3D
+                  Điểm Soi
                 </button>
                 {(['noir', 'candlelight', 'gallery'] as const).map((m) => (
                   <button
                     key={m}
                     type="button"
                     onClick={() => setLightingMood(m)}
-                    className={`inline-flex items-center gap-1 px-2.5 py-1 text-[9px] tracking-[0.12em] uppercase transition-colors cursor-pointer ${
+                    className={`inline-flex shrink-0 items-center gap-1 px-2 py-1 text-[9px] tracking-[0.1em] uppercase transition-colors cursor-pointer sm:px-2.5 sm:tracking-[0.12em] ${
                       lightingMood === m
                         ? 'bg-[#C8A464] font-semibold text-[#060811]'
                         : 'border border-white/12 text-white/65 hover:text-white'
@@ -453,81 +470,83 @@ export function Interactive3DShowcase() {
               </div>
             </div>
 
-            {/* Vùng Canvas 3D Rộng Thoáng */}
+            {/* Vùng Canvas 3D Rộng Thoáng (Absolute inset-0 để không bao giờ phình CSS Grid trên mobile) */}
             <div
               data-lenis-prevent={wheelZoomEnabled ? '' : undefined}
               onMouseEnter={() => setCursorLabel('XOAY 360°')}
               onMouseLeave={() => setCursorLabel(null)}
-              className="relative h-[370px] w-full flex-1 touch-pan-y cursor-grab active:cursor-grabbing sm:h-[520px] lg:h-[600px]"
+              className="relative h-[305px] w-full flex-1 overflow-hidden touch-pan-y cursor-grab active:cursor-grabbing sm:h-[500px] lg:h-[600px]"
             >
-              <WebGLErrorBoundary>
-                <Canvas
-                  shadows
-                  dpr={[1, 2]}
-                  camera={{ position: [0, 0.95, 5.7], fov: 35 }}
-                  gl={{
-                    antialias: true,
-                    toneMapping: THREE.ACESFilmicToneMapping,
-                    toneMappingExposure: 1.12,
-                  }}
-                >
-                  <CakeStudioLighting mood={lightingMood} />
-                  <RealisticCake3D
-                    config={activeVariant}
-                    autoRotate={autoRotate}
-                    reducedMotion={reducedMotion}
-                  />
-                  {showHotspots && (
-                    <InteractiveHotspots
-                      activeIdx={presetIdx}
-                      onSelect={handleSelectPreset}
+              <div className="absolute inset-0">
+                <WebGLErrorBoundary>
+                  <Canvas
+                    shadows
+                    dpr={[1, 2]}
+                    camera={{ position: [0, 0.95, 5.7], fov: 36 }}
+                    gl={{
+                      antialias: true,
+                      toneMapping: THREE.ACESFilmicToneMapping,
+                      toneMappingExposure: 1.12,
+                    }}
+                  >
+                    <CakeStudioLighting mood={lightingMood} />
+                    <RealisticCake3D
+                      config={activeVariant}
+                      autoRotate={autoRotate}
+                      reducedMotion={reducedMotion}
                     />
-                  )}
-                  <OrbitControls
-                    ref={controlsRef}
-                    enablePan={false}
-                    enableZoom={wheelZoomEnabled}
-                    minDistance={2.4}
-                    maxDistance={7.6}
-                    minPolarAngle={Math.PI * 0.14}
-                    maxPolarAngle={Math.PI * 0.56}
-                    enableDamping
-                    dampingFactor={0.07}
-                  />
-                  <SmoothCameraRig
-                    preset={activePreset}
-                    zoomOffset={zoomOffset}
-                    controlsRef={controlsRef}
-                    resetTick={resetTick}
-                  />
-                </Canvas>
-              </WebGLErrorBoundary>
+                    {showHotspots && (
+                      <InteractiveHotspots
+                        activeIdx={presetIdx}
+                        onSelect={handleSelectPreset}
+                      />
+                    )}
+                    <OrbitControls
+                      ref={controlsRef}
+                      enablePan={false}
+                      enableZoom={wheelZoomEnabled}
+                      minDistance={2.5}
+                      maxDistance={9.8}
+                      minPolarAngle={Math.PI * 0.14}
+                      maxPolarAngle={Math.PI * 0.56}
+                      enableDamping
+                      dampingFactor={0.07}
+                    />
+                    <SmoothCameraRig
+                      preset={activePreset}
+                      zoomOffset={zoomOffset}
+                      controlsRef={controlsRef}
+                      resetTick={resetTick}
+                    />
+                  </Canvas>
+                </WebGLErrorBoundary>
+              </div>
 
               {/* Thanh Điều Khiển Nổi Kính Mờ */}
-              <div className="absolute right-3 bottom-3 z-10 flex flex-row gap-1 border border-white/12 bg-[#060811]/78 p-1 backdrop-blur-xl sm:right-4 sm:bottom-4 sm:gap-1.5 sm:p-1.5">
+              <div className="absolute right-2.5 bottom-2.5 z-10 flex flex-row gap-0.5 border border-white/12 bg-[#060811]/82 p-1 backdrop-blur-xl sm:right-4 sm:bottom-4 sm:gap-1.5 sm:p-1.5">
                 <button
                   type="button"
                   onClick={() => handleZoom(-0.85)}
-                  className="flex h-8 w-8 items-center justify-center text-white/85 transition-colors hover:bg-white/10 hover:text-[#E6CFA3] cursor-pointer"
+                  className="flex h-7 w-7 items-center justify-center text-white/85 transition-colors hover:bg-white/10 hover:text-[#E6CFA3] cursor-pointer sm:h-8 sm:w-8"
                   aria-label="Phóng to"
                   title="Phóng to"
                 >
-                  <ZoomIn className="h-4 w-4" />
+                  <ZoomIn className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                 </button>
                 <button
                   type="button"
                   onClick={() => handleZoom(0.85)}
-                  className="flex h-8 w-8 items-center justify-center text-white/85 transition-colors hover:bg-white/10 hover:text-[#E6CFA3] cursor-pointer"
+                  className="flex h-7 w-7 items-center justify-center text-white/85 transition-colors hover:bg-white/10 hover:text-[#E6CFA3] cursor-pointer sm:h-8 sm:w-8"
                   aria-label="Thu nhỏ"
                   title="Thu nhỏ"
                 >
-                  <ZoomOut className="h-4 w-4" />
+                  <ZoomOut className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                 </button>
                 <span className="hidden w-[1px] bg-white/12 sm:block" />
                 <button
                   type="button"
                   onClick={() => setAutoRotate((v) => !v)}
-                  className={`flex h-8 items-center gap-1.5 px-2.5 text-[10px] tracking-[0.14em] uppercase transition-colors cursor-pointer ${
+                  className={`flex h-7 items-center gap-1.5 px-2 text-[10px] tracking-[0.14em] uppercase transition-colors cursor-pointer sm:h-8 sm:px-2.5 ${
                     autoRotate
                       ? 'bg-[#C8A464]/20 text-[#E6CFA3]'
                       : 'text-white/70 hover:text-white'
@@ -552,7 +571,7 @@ export function Interactive3DShowcase() {
                 <button
                   type="button"
                   onClick={handleReset}
-                  className="flex h-8 w-8 items-center justify-center text-white/85 transition-colors hover:bg-white/10 hover:text-[#E6CFA3] cursor-pointer"
+                  className="flex h-7 w-7 items-center justify-center text-white/85 transition-colors hover:bg-white/10 hover:text-[#E6CFA3] cursor-pointer sm:h-8 sm:w-8"
                   aria-label="Đặt lại góc nhìn"
                   title="Đặt lại góc nhìn"
                 >
@@ -562,9 +581,9 @@ export function Interactive3DShowcase() {
             </div>
 
             {/* Thanh Chọn Góc Soi Chi Tiết */}
-            <div className="border-t border-white/10 bg-[#05070E]/92 px-4 py-3.5 backdrop-blur-md sm:px-5 sm:py-4">
-              <div className="flex flex-col justify-between gap-3 md:flex-row md:items-center md:gap-4">
-                <div className="no-scrollbar -mx-1 flex flex-nowrap gap-2 overflow-x-auto px-1 pb-0.5 sm:flex-wrap sm:overflow-visible">
+            <div className="border-t border-white/10 bg-[#05070E]/92 px-3.5 py-3 backdrop-blur-md sm:px-5 sm:py-4">
+              <div className="flex flex-col justify-between gap-2.5 md:flex-row md:items-center md:gap-4">
+                <div className="no-scrollbar flex flex-nowrap gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:gap-2 sm:overflow-visible sm:pb-0">
                   {CAMERA_PRESETS.map((preset, idx) => {
                     const active = idx === presetIdx;
                     return (
@@ -572,7 +591,7 @@ export function Interactive3DShowcase() {
                         key={preset.id}
                         type="button"
                         onClick={() => handleSelectPreset(idx)}
-                        className={`inline-flex shrink-0 items-center gap-1.5 px-3 py-1.5 text-[10px] tracking-[0.12em] uppercase transition-all cursor-pointer sm:gap-2 sm:px-3.5 sm:tracking-[0.14em] ${
+                        className={`inline-flex shrink-0 items-center gap-1.5 px-2.5 py-1.5 text-[9px] tracking-[0.1em] uppercase transition-all cursor-pointer sm:gap-2 sm:px-3.5 sm:text-[10px] sm:tracking-[0.14em] ${
                           active
                             ? 'bg-[#9E1B32] text-[#F7F3EC] shadow-[0_6px_18px_rgba(158,27,50,0.45)]'
                             : 'border border-white/12 text-white/65 hover:border-[#C8A464]/60 hover:text-white'
@@ -584,7 +603,7 @@ export function Interactive3DShowcase() {
                     );
                   })}
                 </div>
-                <p className="text-xs text-white/65 md:max-w-sm md:text-right">
+                <p className="text-[11px] leading-relaxed text-white/65 sm:text-xs md:max-w-sm md:text-right">
                   {activePreset.detail}
                 </p>
               </div>

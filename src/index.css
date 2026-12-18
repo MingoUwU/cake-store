@@ -46,6 +46,13 @@
   body {
     overflow-x: clip;
     background-color: #060811;
+    max-width: 100%;
+  }
+
+  main,
+  section,
+  footer {
+    max-width: 100%;
   }
 
   ::selection {
