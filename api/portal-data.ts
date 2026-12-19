@@ -37,13 +37,14 @@ export async function GET(request: Request): Promise<Response> {
     const isAdmin = session.role === 'admin';
     const isShipperOnly = session.role === 'shipper';
 
-    // Shipper RBAC isolation: ONLY delivery orders + shop shipping origin (zero financials, zero menu/shift data!)
+    // Shipper RBAC isolation: ONLY Staff-dispatched delivery orders (shipping/completed, or baking already pre-assigned by Staff) + shop origin
     if (isShipperOnly) {
       const [ordersRes, shippingRes] = await Promise.all([
         supabase
           .from('cacao_orders')
           .select('*')
           .eq('delivery_type', 'delivery')
+          .in('status', ['shipping', 'completed', 'baking'])
           .order('created_at', { ascending: false })
           .limit(150),
         supabase
@@ -63,6 +64,11 @@ export async function GET(request: Request): Promise<Response> {
         });
       }
 
+      // Filter out baking orders unless Staff has explicitly pre-assigned a shipper
+      const filteredOrders = (ordersRes.data ?? [])
+        .filter((r) => r.status !== 'baking' || Boolean(r.assigned_shipper))
+        .map((r) => mapOrderFromDb(r as Record<string, unknown>));
+
       metric('portal.data_fetch_ms', Date.now() - start, {
         role: session.role,
         storage: 'supabase',
@@ -71,7 +77,7 @@ export async function GET(request: Request): Promise<Response> {
       return jsonResponse({
         storageMode: 'supabase',
         role: session.role,
-        orders: (ordersRes.data ?? []).map((r) => mapOrderFromDb(r as Record<string, unknown>)),
+        orders: filteredOrders,
         shipping: shippingRes.data?.value ?? null,
       });
     }

@@ -7,7 +7,6 @@ import {
 } from './_lib/supabaseServer.js';
 
 const SHIPPER_ACTIONS = new Set([
-  'shipper_claim_order',
   'shipper_complete_order',
   'shipper_report_issue',
 ]);
@@ -79,24 +78,6 @@ export async function POST(request: Request): Promise<Response> {
     let dbError: { message: string } | null = null;
 
     switch (action) {
-      case 'shipper_claim_order': {
-        const orderId = String(payload.orderId ?? '');
-        const shipperName = String(payload.shipperName ?? session.name).slice(0, 120);
-        const note = payload.note ? String(payload.note).slice(0, 500) : undefined;
-        const updateFields: Record<string, unknown> = {
-          status: 'shipping',
-          assigned_shipper: shipperName,
-        };
-        if (note !== undefined) updateFields.note = note;
-        const { error } = await supabase
-          .from('cacao_orders')
-          .update(updateFields)
-          .eq('id', orderId)
-          .eq('delivery_type', 'delivery');
-        dbError = error;
-        break;
-      }
-
       case 'shipper_complete_order': {
         const orderId = String(payload.orderId ?? '');
         const shipperName = payload.shipperName
@@ -109,11 +90,13 @@ export async function POST(request: Request): Promise<Response> {
           assigned_shipper: shipperName,
         };
         if (note !== undefined) updateFields.note = note;
+        // Shipper can ONLY complete orders already dispatched to 'shipping' by Staff
         const { error } = await supabase
           .from('cacao_orders')
           .update(updateFields)
           .eq('id', orderId)
-          .eq('delivery_type', 'delivery');
+          .eq('delivery_type', 'delivery')
+          .eq('status', 'shipping');
         dbError = error;
         break;
       }
@@ -125,7 +108,8 @@ export async function POST(request: Request): Promise<Response> {
           .from('cacao_orders')
           .update({ note })
           .eq('id', orderId)
-          .eq('delivery_type', 'delivery');
+          .eq('delivery_type', 'delivery')
+          .eq('status', 'shipping');
         dbError = error;
         break;
       }

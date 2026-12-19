@@ -29,7 +29,7 @@ import {
   buildGoogleMapsEmbedUrl,
 } from '../../data/operationsSeed';
 
-type ShipperTab = 'active' | 'pool' | 'history';
+type ShipperTab = 'active' | 'history';
 
 const QUICK_STATUS_NOTES = [
   'Đã rời tiệm · thùng giữ lạnh ổn định',
@@ -47,7 +47,6 @@ export function ShipperDashboard() {
     logoutPortal,
     orders,
     shipping,
-    shipperClaimOrder,
     shipperCompleteOrder,
     shipperUpdateNote,
   } = useOperations();
@@ -73,7 +72,7 @@ export function ShipperDashboard() {
 
   const [riderName, setRiderName] = useState<string>(() => riderOptions[0] ?? SHIPPER_ROSTER[0]);
 
-  // Auto-refresh delivery queue every 15s while screen is visible
+  // Auto-refresh dispatched deliveries from Staff every 15s while screen is visible
   useEffect(() => {
     const id = window.setInterval(() => {
       if (document.visibilityState === 'visible') {
@@ -88,7 +87,7 @@ export function ShipperDashboard() {
     window.setTimeout(() => setToastMsg((prev) => (prev === msg ? null : prev)), 3200);
   };
 
-  // Strictly delivery orders (exclude walk-in pickups)
+  // Shipper ONLY sees Staff-dispatched deliveries (never confirms/claims new customer orders)
   const deliveryOrders = useMemo(
     () => orders.filter((o) => o.deliveryType === 'delivery' && o.status !== 'cancelled'),
     [orders]
@@ -104,17 +103,24 @@ export function ShipperDashboard() {
     );
   }, [deliveryOrders, onlyMine, riderName, portalUser]);
 
-  const poolDeliveries = useMemo(
-    () => deliveryOrders.filter((o) => o.status === 'baking' || o.status === 'pending'),
-    [deliveryOrders]
-  );
+  // Read-only upcoming orders that Staff already pre-assigned to a shipper while kitchen finishes baking
+  const upcomingAssigned = useMemo(() => {
+    const list = deliveryOrders.filter(
+      (o) => o.status === 'baking' && Boolean(o.assignedShipper)
+    );
+    if (!onlyMine) return list;
+    return list.filter(
+      (o) =>
+        o.assignedShipper === riderName ||
+        (portalUser?.name && o.assignedShipper?.includes(portalUser.name))
+    );
+  }, [deliveryOrders, onlyMine, riderName, portalUser]);
 
   const completedDeliveries = useMemo(
     () => deliveryOrders.filter((o) => o.status === 'completed'),
     [deliveryOrders]
   );
 
-  // COD Reconciliation Metrics
   const codMetrics = useMemo(() => {
     const activeCodToCollect = activeDeliveries
       .filter((o) => !o.paid)
@@ -143,13 +149,6 @@ export function ShipperDashboard() {
     notify(`Đã copy ${label}!`);
   };
 
-  const handleClaim = (orderId: string) => {
-    shipperClaimOrder(orderId, riderName);
-    setActiveTab('active');
-    setExpandedMapId(orderId);
-    notify(`Đã nhận đơn ${orderId} — mở Google Maps để bắt đầu giao!`);
-  };
-
   const handleComplete = (orderId: string, isCod: boolean, amount: number) => {
     const customNote = customNoteMap[orderId]?.trim();
     const completionMsg = customNote
@@ -166,7 +165,7 @@ export function ShipperDashboard() {
     if (!text.trim()) return;
     shipperUpdateNote(orderId, text.trim());
     setCustomNoteMap((prev) => ({ ...prev, [orderId]: '' }));
-    notify(`Đã cập nhật trạng thái giao cho ${orderId}!`);
+    notify(`Đã báo trạng thái đơn ${orderId} về quầy!`);
   };
 
   return (
@@ -183,7 +182,7 @@ export function ShipperDashboard() {
                 {SHOP_INFO.name} · Cổng Giao Hàng Shipper
               </p>
               <h1 className="truncate font-serif text-lg font-normal sm:text-xl">
-                Điều Phối &amp; Giao Bánh Giữ Lạnh
+                Chạy Đơn Giao Bánh &amp; Đối Soát COD
               </h1>
             </div>
           </div>
@@ -197,7 +196,7 @@ export function ShipperDashboard() {
                   ? 'border-emerald-400/40 bg-emerald-500/12 text-emerald-200 hover:bg-emerald-500/20'
                   : 'border-amber-400/40 bg-amber-500/12 text-amber-200'
               }`}
-              title="Làm mới danh sách đơn giao từ Supabase"
+              title="Làm mới danh sách đơn Staff vừa điều phối"
             >
               <Database className="h-3 w-3" />
               <span className="hidden sm:inline">
@@ -262,7 +261,7 @@ export function ShipperDashboard() {
         <section className="flex flex-col justify-between gap-3 border border-[#C8A464]/28 bg-white/[0.025] p-4 sm:flex-row sm:items-center">
           <div className="min-w-0">
             <p className="text-[10px] tracking-[0.18em] text-[#C8A464] uppercase">
-              Người Đang Chạy Giao Hàng
+              Người Đang Chạy Giao Hàng (Staff Điều Phối Đơn)
             </p>
             <div className="mt-1.5 flex flex-wrap items-center gap-2">
               <select
@@ -289,7 +288,7 @@ export function ShipperDashboard() {
             className="inline-flex shrink-0 items-center justify-center gap-1.5 border border-[#C8A464]/45 bg-[#C8A464]/12 px-4 py-2 text-[10px] font-semibold tracking-[0.14em] text-[#E6CFA3] uppercase hover:bg-[#C8A464] hover:text-[#060811]"
           >
             <Phone className="h-3.5 w-3.5" />
-            Gọi Về Quầy: {SHOP_INFO.hotline}
+            Gọi Quầy Staff: {SHOP_INFO.hotline}
           </a>
         </section>
 
@@ -305,27 +304,10 @@ export function ShipperDashboard() {
             }`}
           >
             <span className="text-[9px] tracking-[0.16em] text-sky-300 uppercase">
-              Đang Trên Đường
+              Đơn Đang Chạy
             </span>
             <p className="mt-1 font-serif text-2xl text-white sm:text-3xl">
               {activeDeliveries.length} <span className="font-sans text-xs text-white/50">đơn</span>
-            </p>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('pool')}
-            className={`border p-3.5 text-left transition-colors cursor-pointer ${
-              activeTab === 'pool'
-                ? 'border-amber-400/60 bg-amber-500/12'
-                : 'border-white/10 bg-white/[0.02]'
-            }`}
-          >
-            <span className="text-[9px] tracking-[0.16em] text-amber-300 uppercase">
-              Chờ Nhận Giao
-            </span>
-            <p className="mt-1 font-serif text-2xl text-white sm:text-3xl">
-              {poolDeliveries.length} <span className="font-sans text-xs text-white/50">đơn</span>
             </p>
           </button>
 
@@ -354,42 +336,55 @@ export function ShipperDashboard() {
               {formatVND(codMetrics.completedCashCod)}
             </p>
           </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('history')}
+            className="border border-white/10 bg-white/[0.02] p-3.5 text-left transition-colors hover:border-[#C8A464]/40 cursor-pointer"
+          >
+            <span className="text-[9px] tracking-[0.16em] text-[#E6CFA3] uppercase">
+              Đã Giao Xong
+            </span>
+            <p className="mt-1 font-serif text-2xl text-white sm:text-3xl">
+              {completedDeliveries.length}{' '}
+              <span className="font-sans text-xs text-white/50">đơn</span>
+            </p>
+          </button>
         </section>
 
-        {/* Primary Tab Bar */}
-        <div className="grid grid-cols-3 border border-white/12 bg-white/[0.02] p-1">
+        {/* Clean 2-Tab Bar (Only Active Dispatched Runs + Completed COD Reconciliation) */}
+        <div className="grid grid-cols-2 border border-white/12 bg-white/[0.02] p-1">
           {(
             [
-              { id: 'active' as const, label: 'Đang Giao', count: activeDeliveries.length },
-              { id: 'pool' as const, label: 'Nhận Đơn Mới', count: poolDeliveries.length },
-              { id: 'history' as const, label: 'Đã Giao & COD', count: completedDeliveries.length },
+              { id: 'active' as const, label: 'Đơn Staff Giao Chạy', count: activeDeliveries.length },
+              { id: 'history' as const, label: 'Đã Giao & Đối Soát COD', count: completedDeliveries.length },
             ] as const
           ).map((t) => (
             <button
               key={t.id}
               type="button"
               onClick={() => setActiveTab(t.id)}
-              className={`flex items-center justify-center gap-1.5 py-2.5 text-[11px] font-semibold tracking-[0.12em] uppercase transition-colors cursor-pointer ${
+              className={`flex items-center justify-center gap-2 py-2.5 text-[11px] font-semibold tracking-[0.12em] uppercase transition-colors cursor-pointer ${
                 activeTab === t.id
                   ? 'bg-[#9E1B32] text-[#FFF8EE]'
                   : 'text-white/60 hover:text-white'
               }`}
             >
               <span>{t.label}</span>
-              <span className="rounded-full bg-black/30 px-1.5 py-0.5 font-mono text-[10px]">
+              <span className="rounded-full bg-black/30 px-2 py-0.5 font-mono text-[10px]">
                 {t.count}
               </span>
             </button>
           ))}
         </div>
 
-        {/* ================= TAB 1: ACTIVE DELIVERIES ================= */}
+        {/* ================= TAB 1: DISPATCHED DELIVERIES TO RUN ================= */}
         {activeTab === 'active' && (
           <section className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs text-white/65">
-                Danh sách đơn đang ở trạng thái <strong>Đang Giao Hàng</strong> — bấm Chỉ Đường
-                Google Maps hoặc gọi trực tiếp cho khách.
+                Đơn hiển thị tự động ngay khi <strong>Staff bấm Giao Shipper</strong>. Tự làm mới
+                mỗi 15 giây.
               </p>
               <label className="inline-flex items-center gap-2 text-xs text-white/80 cursor-pointer">
                 <input
@@ -405,20 +400,11 @@ export function ShipperDashboard() {
             {activeDeliveries.length === 0 ? (
               <div className="border border-white/10 bg-white/[0.02] p-10 text-center">
                 <Truck className="mx-auto h-10 w-10 text-white/25" />
-                <h2 className="mt-3 font-serif text-2xl">Hiện Chưa Có Đơn Đang Giao</h2>
+                <h2 className="mt-3 font-serif text-2xl">Chưa Có Chuyến Giao Mới</h2>
                 <p className="mt-1.5 text-xs text-white/55">
-                  Chuyển sang tab <strong>Nhận Đơn Mới</strong> để nhận các đơn bánh đang chờ xuất
-                  bếp đi giao nhé!
+                  Đang chờ quầy Staff hoàn tất làm bánh và điều phối đơn sang cho bạn. Bấm{' '}
+                  <strong>Làm mới</strong> ở góc trên nếu quầy vừa báo có đơn nhé!
                 </p>
-                {poolDeliveries.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab('pool')}
-                    className="mt-5 bg-[#9E1B32] px-6 py-2.5 text-[11px] font-semibold tracking-[0.16em] text-white uppercase hover:bg-[#b5223c] cursor-pointer"
-                  >
-                    Xem {poolDeliveries.length} Đơn Chờ Nhận →
-                  </button>
-                )}
               </div>
             ) : (
               activeDeliveries.map((order) => {
@@ -431,19 +417,19 @@ export function ShipperDashboard() {
                     key={order.id}
                     className="overflow-hidden border border-sky-400/35 bg-[#0C101C] shadow-xl"
                   >
-                    {/* Top Cash/Paid Banner — Impossible to Miss While Delivering */}
+                    {/* Top Cash/Paid Banner */}
                     <div
                       className={`flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-xs font-semibold ${
                         isCod
                           ? 'bg-gradient-to-r from-[#9E1B32] to-[#B93026] text-[#FFF8EE]'
-                          : 'bg-emerald-500/20 text-emerald-200 border-b border-emerald-400/30'
+                          : 'border-b border-emerald-400/30 bg-emerald-500/20 text-emerald-200'
                       }`}
                     >
                       <span className="inline-flex items-center gap-2">
                         <Banknote className="h-4 w-4" />
                         {isCod
                           ? `THU TIỀN MẶT (COD): ${formatVND(order.total)}`
-                          : `KHÁCH ĐÃ THANH TOÁN TRƯỚC · THU 0đ`}
+                          : 'KHÁCH ĐÃ THANH TOÁN TRƯỚC · THU 0đ'}
                       </span>
                       <span className="font-mono text-[11px] opacity-90">
                         {order.id} · {order.deliverySlot}
@@ -464,9 +450,12 @@ export function ShipperDashboard() {
                             )}
                           </div>
                           <p className="mt-1 text-xs text-white/65">
-                            Người giao: <strong className="text-[#E6CFA3]">{order.assignedShipper || riderName}</strong>
+                            Phân công:{' '}
+                            <strong className="text-[#E6CFA3]">
+                              {order.assignedShipper || 'Shipper Cửa Hàng'}
+                            </strong>
                             {' · '}
-                            Khoảng cách ~{order.distanceKm} km (Ship {formatVND(order.shippingFee)})
+                            ~{order.distanceKm} km (Ship {formatVND(order.shippingFee)})
                           </p>
                         </div>
 
@@ -538,10 +527,10 @@ export function ShipperDashboard() {
                         )}
                       </div>
 
-                      {/* Cake Checklist (Double-check items before handing over!) */}
+                      {/* Cake Checklist */}
                       <div className="border border-white/10 bg-white/[0.02] p-3.5">
                         <p className="text-[10px] font-semibold tracking-[0.16em] text-white/55 uppercase">
-                          Kiểm Tra Bánh &amp; Phụ Kiện Trước Khi Giao ({order.items.length} món)
+                          Kiểm Tra Bánh &amp; Phụ Kiện Khi Nhận Tại Quầy ({order.items.length} món)
                         </p>
                         <ul className="mt-2 space-y-1.5 text-xs">
                           {order.items.map((it, idx) => (
@@ -574,7 +563,7 @@ export function ShipperDashboard() {
                         )}
                       </div>
 
-                      {/* 1-Tap Quick Status Updates + Complete Delivery Button */}
+                      {/* Quick Status Notes + Complete Delivery Button */}
                       <div className="space-y-3 border-t border-white/10 pt-3">
                         <div className="flex flex-wrap gap-1.5">
                           {QUICK_STATUS_NOTES.map((preset) => (
@@ -596,7 +585,7 @@ export function ShipperDashboard() {
                             onChange={(e) =>
                               setCustomNoteMap((prev) => ({ ...prev, [order.id]: e.target.value }))
                             }
-                            placeholder="Ghi chú giao hàng (VD: Đã gửi bảo vệ sảnh A, khách đã CK...)"
+                            placeholder="Báo tình hình về quầy (VD: Đã gửi bảo vệ sảnh A, khách nhờ chờ...)"
                             className="min-w-0 flex-1 border border-white/15 bg-black/35 px-3 py-2 text-base text-white placeholder:text-white/35 focus:border-[#C8A464] focus:outline-none md:text-xs"
                           />
                           <button
@@ -626,119 +615,48 @@ export function ShipperDashboard() {
                 );
               })
             )}
-          </section>
-        )}
 
-        {/* ================= TAB 2: ORDER POOL (CLAIM TO DELIVER) ================= */}
-        {activeTab === 'pool' && (
-          <section className="space-y-3.5">
-            <p className="text-xs text-white/65">
-              Các đơn giao tận nơi đang ở trạng thái <strong>Chờ xác nhận / Đang làm bánh</strong>.
-              Khi nhận bánh tại quầy, bấm <strong>Nhận Đơn &amp; Bắt Đầu Giao</strong> để cập nhật
-              lên hệ thống cho Quầy &amp; Admin theo dõi.
-            </p>
-
-            {poolDeliveries.length === 0 ? (
-              <div className="border border-white/10 bg-white/[0.02] p-10 text-center">
-                <CheckCircle2 className="mx-auto h-10 w-10 text-emerald-400/60" />
-                <h2 className="mt-3 font-serif text-2xl">Không Còn Đơn Chờ Giao!</h2>
-                <p className="mt-1 text-xs text-white/55">
-                  Tất cả đơn giao tận nơi hiện đã được nhận giao hoặc hoàn thành.
-                </p>
-              </div>
-            ) : (
-              poolDeliveries.map((order) => (
-                <article
-                  key={order.id}
-                  className="border border-[#C8A464]/30 bg-[#0C101C] p-4 sm:p-5"
-                >
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono text-xs font-semibold text-[#E6CFA3]">
-                          {order.id}
-                        </span>
-                        <span
-                          className={`px-2 py-0.5 text-[10px] font-semibold uppercase ${
-                            order.status === 'baking'
-                              ? 'bg-sky-500/20 text-sky-200 ring-1 ring-sky-400/40'
-                              : 'bg-amber-500/20 text-amber-200 ring-1 ring-amber-400/40'
-                          }`}
-                        >
-                          {order.status === 'baking' ? 'Bếp Đang Hoàn Thiện' : 'Đơn Mới'}
-                        </span>
-                        {order.isExpressCold && (
-                          <span className="inline-flex items-center gap-1 bg-cyan-500/20 px-2 py-0.5 text-[10px] font-semibold text-cyan-200">
-                            <Snowflake className="h-3 w-3" />
-                            Thùng Lạnh Hỏa Tốc
+            {/* Read-only preview of orders Staff already pre-assigned while baking (no claim button!) */}
+            {upcomingAssigned.length > 0 && (
+              <div className="border border-white/12 bg-white/[0.02] p-4">
+                <div className="flex items-center gap-2 text-[10px] font-semibold tracking-[0.18em] text-amber-300 uppercase">
+                  <Clock className="h-3.5 w-3.5" />
+                  Đơn Sắp Xuất Bếp (Staff Đã Gắn Tên Bạn · Chờ Bếp Xong)
+                </div>
+                <div className="mt-3 space-y-2">
+                  {upcomingAssigned.map((order) => (
+                    <div
+                      key={order.id}
+                      className="flex flex-col justify-between gap-2 border border-white/10 bg-black/25 p-3 text-xs sm:flex-row sm:items-center"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-mono text-[#E6CFA3]">{order.id}</span>
+                          <span className="bg-sky-500/20 px-2 py-0.5 text-[9px] font-semibold text-sky-200 uppercase">
+                            Bếp Đang Làm · Chờ Staff Giao
                           </span>
-                        )}
+                          {order.isExpressCold && (
+                            <span className="text-[10px] text-cyan-200">❄ Thùng lạnh</span>
+                          )}
+                        </div>
+                        <p className="mt-1 truncate text-white/85">
+                          {order.customerName} — {order.deliveryAddress}
+                        </p>
                       </div>
-                      <h3 className="mt-1.5 font-serif text-xl text-white">
-                        {order.customerName} · {order.customerPhone}
-                      </h3>
-                      <p className="mt-1 flex items-start gap-1.5 text-xs text-white/75">
-                        <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#C8A464]" />
-                        <span>{order.deliveryAddress}</span>
-                      </p>
-                    </div>
-
-                    <div className="text-right">
-                      <span className="block text-[10px] text-white/50">
-                        {order.paid ? 'Đã CK · Thu 0đ' : 'Thu COD'}
-                      </span>
-                      <span className="font-serif text-xl text-[#E6CFA3]">
-                        {formatVND(order.total)}
-                      </span>
-                      <span className="block text-[10px] text-white/55">
-                        ~{order.distanceKm} km · Ship {formatVND(order.shippingFee)}
+                      <span className="shrink-0 text-[11px] text-white/55">
+                        Hẹn: <strong className="text-white">{order.deliverySlot}</strong>
                       </span>
                     </div>
-                  </div>
-
-                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3 text-xs text-white/65">
-                    <span className="inline-flex items-center gap-1.5">
-                      <Clock className="h-3.5 w-3.5 text-[#C8A464]" />
-                      Khung giao: <strong className="text-white">{order.deliverySlot}</strong> (
-                      {order.deliveryDate})
-                    </span>
-                    <span>
-                      {order.items.map((i) => `${i.quantity}× ${i.name}`).join(', ')}
-                    </span>
-                  </div>
-
-                  <div className="mt-3.5 grid gap-2 sm:grid-cols-2">
-                    <a
-                      href={buildGoogleMapsDirectionsUrl(
-                        shipping.shopAddress,
-                        order.deliveryAddress
-                      )}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center justify-center gap-1.5 border border-white/15 bg-white/[0.04] py-2.5 text-[11px] font-semibold tracking-[0.12em] text-white/85 uppercase hover:border-[#C8A464]"
-                    >
-                      <Navigation className="h-3.5 w-3.5 text-[#C8A464]" />
-                      Xem Lộ Trình Maps
-                    </a>
-                    <button
-                      type="button"
-                      onClick={() => handleClaim(order.id)}
-                      className="btn-sheen flex items-center justify-center gap-2 bg-[#9E1B32] py-2.5 text-[11px] font-bold tracking-[0.14em] text-[#FFF8EE] uppercase hover:bg-[#b5223c] cursor-pointer"
-                    >
-                      <Truck className="h-4 w-4" />
-                      Nhận Đơn &amp; Bắt Đầu Giao →
-                    </button>
-                  </div>
-                </article>
-              ))
+                  ))}
+                </div>
+              </div>
             )}
           </section>
         )}
 
-        {/* ================= TAB 3: HISTORY & COD RECONCILIATION ================= */}
+        {/* ================= TAB 2: HISTORY & COD RECONCILIATION ================= */}
         {activeTab === 'history' && (
           <section className="space-y-4">
-            {/* COD Cash Handover Box */}
             <div className="border border-emerald-400/35 bg-emerald-500/[0.07] p-5">
               <div className="flex items-center gap-2 text-[10px] font-semibold tracking-[0.18em] text-emerald-300 uppercase">
                 <Wallet className="h-4 w-4" />

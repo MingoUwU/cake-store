@@ -289,8 +289,7 @@ interface OperationsContextValue {
   shiftHandovers: ShiftHandover[];
   recordShiftHandover: (entry: Omit<ShiftHandover, 'id' | 'closedAt'>) => void;
 
-  // Shipper Delivery Actions (RBAC-scoped for Shipper / Staff / Admin)
-  shipperClaimOrder: (orderId: string, shipperName: string) => void;
+  // Shipper Delivery Actions (RBAC-scoped: Shipper runs Staff-dispatched deliveries only)
   shipperCompleteOrder: (orderId: string, shipperName: string, completionNote?: string) => void;
   shipperUpdateNote: (orderId: string, note: string) => void;
 
@@ -1207,28 +1206,6 @@ export function OperationsProvider({ children }: { children: React.ReactNode }) 
     [sendPortalAction]
   );
 
-  const shipperClaimOrder = useCallback(
-    (orderId: string, shipperName: string) => {
-      const now = new Date();
-      const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-      const target = stateRef.current.orders.find((o) => o.id === orderId);
-      const nextNote = target?.note
-        ? `${target.note} · [${timeStr} ${shipperName} đã nhận bánh đi giao]`
-        : `[${timeStr} ${shipperName} đã nhận bánh đi giao]`;
-
-      setState((prev) => ({
-        ...prev,
-        orders: prev.orders.map((o) =>
-          o.id === orderId
-            ? { ...o, status: 'shipping', assignedShipper: shipperName, note: nextNote }
-            : o
-        ),
-      }));
-      void sendPortalAction('shipper_claim_order', { orderId, shipperName, note: nextNote });
-    },
-    [sendPortalAction]
-  );
-
   const shipperCompleteOrder = useCallback(
     (orderId: string, shipperName: string, completionNote?: string) => {
       const now = new Date();
@@ -1342,7 +1319,6 @@ export function OperationsProvider({ children }: { children: React.ReactNode }) 
       toggleMaintenanceLogStatus,
       shiftHandovers: state.shiftHandovers,
       recordShiftHandover,
-      shipperClaimOrder,
       shipperCompleteOrder,
       shipperUpdateNote,
       resetDemoData,
@@ -1392,7 +1368,6 @@ export function OperationsProvider({ children }: { children: React.ReactNode }) 
       addMaintenanceLog,
       toggleMaintenanceLogStatus,
       recordShiftHandover,
-      shipperClaimOrder,
       shipperCompleteOrder,
       shipperUpdateNote,
       resetDemoData,

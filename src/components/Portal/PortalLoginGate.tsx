@@ -49,7 +49,7 @@ const PORTAL_META: Record<
   },
   shipper: {
     title: 'Cổng Giao Hàng Shipper',
-    desc: 'Ứng dụng di động dành cho Shipper nội bộ hoặc nhân viên cửa hàng đi giao bánh: nhận đơn chờ xuất bếp, chỉ đường Google Maps, kiểm tra thu COD và đối soát cuối ngày.',
+    desc: 'Ứng dụng di động dành cho Shipper nội bộ hoặc nhân viên cửa hàng đi giao bánh: xem đơn Staff điều phối chạy, chỉ đường Google Maps, kiểm tra thu COD và đối soát cuối ngày.',
     placeholder: 'shipper@cacao.vn',
     buttonLabel: 'Đăng Nhập Shipper',
     iconBg: 'border-sky-400/50 bg-sky-500/20 text-sky-200',
