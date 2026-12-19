@@ -49,7 +49,7 @@ interface PersistedOperationsState {
   shiftHandovers: ShiftHandover[];
 }
 
-const STORAGE_KEY = 'cacao_atelier_ops_v1';
+const STORAGE_KEY = 'cacao_atelier_ops_v2';
 const SESSION_KEY = 'cacao_atelier_portal_session_v1';
 
 const DEFAULT_STATE: PersistedOperationsState = {
@@ -356,7 +356,7 @@ export function OperationsProvider({ children }: { children: React.ReactNode }) 
         id,
         createdAt: new Date().toISOString(),
         shift: payload.shift ?? detectCurrentShift(),
-        status: payload.status ?? (payload.channel === 'pos' ? 'completed' : 'pending'),
+        status: payload.status ?? 'pending',
       };
 
       setState((prev) => ({

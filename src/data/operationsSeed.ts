@@ -3,7 +3,7 @@ import type { CakeProduct } from './cakes';
 export type PortalRole = 'admin' | 'staff';
 export type ShiftId = 'morning' | 'afternoon' | 'evening';
 export type OrderStatus = 'pending' | 'baking' | 'shipping' | 'completed' | 'cancelled';
-export type OrderChannel = 'online' | 'pos';
+export type OrderChannel = 'online' | 'zalo_hotline';
 export type PaymentMethod = 'cash' | 'transfer' | 'card';
 export type ProductAvailability = 'available' | 'low_stock' | 'baking' | 'sold_out';
 
@@ -149,6 +149,7 @@ export interface ShiftHandover {
   revenue: number;
   cashCollected: number;
   transferCollected: number;
+  posCounterRevenue?: number;
   note: string;
   closedAt: string;
 }
@@ -486,14 +487,14 @@ export const INITIAL_ORDERS: StoreOrder[] = [
     deliveryDate: '2026-12-19',
     deliverySlot: '08:30 – 09:30',
     shift: 'morning',
-    channel: 'pos',
+    channel: 'zalo_hotline',
     status: 'completed',
-    paymentMethod: 'cash',
+    paymentMethod: 'transfer',
     paid: true,
-    customerName: 'Chị Thanh Hằng',
+    customerName: 'Chị Thanh Hằng (Đặt Zalo)',
     customerPhone: '0908 412 519',
     deliveryType: 'pickup',
-    deliveryAddress: 'Mua trực tiếp tại quầy Tiệm Bánh CACAO',
+    deliveryAddress: 'Khách hẹn ghé lấy tại Tiệm Bánh CACAO',
     distanceKm: 0,
     isExpressCold: false,
     items: [
@@ -516,6 +517,7 @@ export const INITIAL_ORDERS: StoreOrder[] = [
     discount: 0,
     shippingFee: 0,
     total: 286000,
+    note: 'Đặt trước qua Zalo giữ bánh nóng sáng.',
     handledBy: 'Trần Minh Anh',
   },
   {
@@ -721,16 +723,17 @@ export const INITIAL_ORDERS: StoreOrder[] = [
     deliveryDate: '2026-12-19',
     deliverySlot: '18:30 – 19:00',
     shift: 'evening',
-    channel: 'pos',
+    channel: 'zalo_hotline',
     status: 'completed',
-    paymentMethod: 'card',
+    paymentMethod: 'transfer',
     paid: true,
-    customerName: 'Gia Đình Chị Phương',
+    customerName: 'Gia Đình Chị Phương (Hotline)',
     customerPhone: '0902 881 445',
-    deliveryType: 'pickup',
-    deliveryAddress: 'Mua trực tiếp tại quầy Tiệm Bánh CACAO',
-    distanceKm: 0,
+    deliveryType: 'delivery',
+    deliveryAddress: '86 Pasteur, Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh',
+    distanceKm: 1.5,
     isExpressCold: false,
+    assignedShipper: 'Đình Khoa · Shipper Quanh Khu Vực',
     items: [
       {
         productId: 'pizza-handmade-tuoi',
@@ -749,8 +752,9 @@ export const INITIAL_ORDERS: StoreOrder[] = [
     ],
     subtotal: 380000,
     discount: 0,
-    shippingFee: 0,
-    total: 380000,
+    shippingFee: 20000,
+    total: 400000,
+    note: 'Khách gọi hotline đặt giao nóng tối.',
     handledBy: 'Võ Ngọc Hân',
   },
   {
@@ -796,9 +800,10 @@ export const INITIAL_SHIFT_HANDOVERS: ShiftHandover[] = [
     staffName: 'Trần Minh Anh',
     orderCount: 3,
     revenue: 1312000,
-    cashCollected: 286000,
-    transferCollected: 1026000,
-    note: 'Đã ra lò đủ 2 mẻ bánh mỳ sáng, còn 4 ổ dừa lá dứa bàn giao cho ca chiều.',
+    cashCollected: 0,
+    transferCollected: 1312000,
+    posCounterRevenue: 3450000,
+    note: 'Đã ra lò đủ 2 mẻ bánh mỳ sáng, đồng bộ doanh thu máy POS quầy 3.450.000đ và còn 4 ổ dừa lá dứa bàn giao ca chiều.',
     closedAt: '12:05',
   },
 ];

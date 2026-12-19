@@ -311,6 +311,7 @@ export function AdminDashboard() {
     updateMaintenance,
     addMaintenanceLog,
     toggleMaintenanceLogStatus,
+    shiftHandovers,
     resetDemoData,
   } = useOperations();
   const { navigate } = useAppRoute();
@@ -360,9 +361,13 @@ export function AdminDashboard() {
 
   // --- LIVE FINANCIAL AGGREGATIONS ---
   const validOrders = useMemo(() => orders.filter((o) => o.status !== 'cancelled'), [orders]);
+  const livePosCounterToday = useMemo(
+    () => shiftHandovers.reduce((s, h) => s + (h.posCounterRevenue ?? 0), 0),
+    [shiftHandovers]
+  );
   const liveTodayRevenue = useMemo(
-    () => validOrders.reduce((s, o) => s + o.total, 0),
-    [validOrders]
+    () => validOrders.reduce((s, o) => s + o.total, 0) + livePosCounterToday,
+    [validOrders, livePosCounterToday]
   );
   const liveIngredientTotal = useMemo(
     () => ingredients.reduce((s, i) => s + i.totalCost, 0),
@@ -379,7 +384,10 @@ export function AdminDashboard() {
     const shifts: ShiftId[] = ['morning', 'afternoon', 'evening'];
     const shiftPoints: ChartPoint[] = shifts.map((s) => {
       const sOrders = validOrders.filter((o) => o.shift === s);
-      const rev = sOrders.reduce((acc, o) => acc + o.total, 0);
+      const posShiftRev = shiftHandovers
+        .filter((h) => h.shift === s)
+        .reduce((acc, h) => acc + (h.posCounterRevenue ?? 0), 0);
+      const rev = sOrders.reduce((acc, o) => acc + o.total, 0) + posShiftRev;
       const estIng = Math.round(rev * 0.31);
       const estExp = Math.round(liveMonthlyExpenseTotal / 90);
       return {
@@ -484,7 +492,7 @@ export function AdminDashboard() {
       growthPct: '+26.2%',
       series: yearMonths,
     };
-  }, [period, validOrders, liveTodayRevenue, liveIngredientTotal, liveMonthlyExpenseTotal]);
+  }, [period, validOrders, shiftHandovers, liveTodayRevenue, liveIngredientTotal, liveMonthlyExpenseTotal]);
 
   const profitMargin =
     analytics.revenue > 0 ? ((analytics.profit / analytics.revenue) * 100).toFixed(1) : '0.0';
@@ -492,18 +500,24 @@ export function AdminDashboard() {
     analytics.ordersCount > 0 ? Math.round(analytics.revenue / analytics.ordersCount) : 0;
 
   const channelBreakdown = useMemo(() => {
-    const online = validOrders
+    const webOnline = validOrders
       .filter((o) => o.channel === 'online')
       .reduce((s, o) => s + o.total, 0);
-    const pos = validOrders.filter((o) => o.channel === 'pos').reduce((s, o) => s + o.total, 0);
+    const zaloHotline = validOrders
+      .filter((o) => o.channel === 'zalo_hotline')
+      .reduce((s, o) => s + o.total, 0);
+    const online = webOnline + zaloHotline;
+    const pos = livePosCounterToday;
     const sum = Math.max(1, online + pos);
     return {
       online,
+      webOnline,
+      zaloHotline,
       pos,
       onlinePct: Math.round((online / sum) * 100),
       posPct: Math.round((pos / sum) * 100),
     };
-  }, [validOrders]);
+  }, [validOrders, livePosCounterToday]);
 
   const topSellingItems = useMemo(() => {
     const map = new Map<string, { name: string; qty: number; revenue: number }>();
@@ -1000,7 +1014,7 @@ export function AdminDashboard() {
                     <div className="mt-4 space-y-3.5 text-xs">
                       <div>
                         <div className="flex justify-between">
-                          <span className="text-white/80">Đặt Online (Website &amp; Zalo)</span>
+                          <span className="text-white/80">Đơn Online (Web &amp; Zalo/Hotline)</span>
                           <span className="font-semibold text-[#E6CFA3]">
                             {channelBreakdown.onlinePct}%
                           </span>
@@ -1012,13 +1026,15 @@ export function AdminDashboard() {
                           />
                         </div>
                         <p className="mt-1 text-[11px] text-white/50">
-                          {formatVND(channelBreakdown.online)}
+                          {formatVND(channelBreakdown.online)} (Web:{' '}
+                          {formatVND(channelBreakdown.webOnline)} · Zalo:{' '}
+                          {formatVND(channelBreakdown.zaloHotline)})
                         </p>
                       </div>
 
                       <div>
                         <div className="flex justify-between">
-                          <span className="text-white/80">Bán Tại Quầy (POS Staff)</span>
+                          <span className="text-white/80">Máy POS Quầy Độc Lập (Ghi Chốt Ca)</span>
                           <span className="font-semibold text-teal-300">
                             {channelBreakdown.posPct}%
                           </span>
@@ -1030,7 +1046,7 @@ export function AdminDashboard() {
                           />
                         </div>
                         <p className="mt-1 text-[11px] text-white/50">
-                          {formatVND(channelBreakdown.pos)}
+                          {formatVND(channelBreakdown.pos)} (Nhập tổng cuối ca từ máy POS tại tiệm)
                         </p>
                       </div>
                     </div>

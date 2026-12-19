@@ -106,7 +106,7 @@ export function PortalLoginGate({ requiredRole }: PortalLoginGateProps) {
         <p className="mt-3 text-xs leading-relaxed text-white/60">
           {isAdminPortal
             ? 'Không gian riêng cho chủ tiệm theo dõi doanh thu ngày/tháng/năm, nhập nguyên vật liệu, chi phí vận hành, ưu đãi, phí ship và bảo trì hệ thống.'
-            : 'Không gian riêng cho nhân viên bán hàng tại quầy (POS), hiệu chỉnh thực đơn bánh, nhận & điều phối ship hàng Google Maps và chốt ca sáng/chiều/tối.'}
+            : 'Không gian riêng cho nhân viên nhận đơn Online/Zalo, điều phối giao hàng Google Maps, hiệu chỉnh thực đơn Web (đồng bộ tồn kho) và chốt ca sáng/chiều/tối.'}
         </p>
 
         {wrongRoleSignedIn && (
