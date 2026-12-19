@@ -5,13 +5,14 @@ import {
   ArrowLeft,
   Lock,
   Mail,
-  Sparkles,
   AlertCircle,
   KeyRound,
+  Shield,
+  Loader2,
 } from 'lucide-react';
 import { useOperations } from '../../context/OperationsContext';
 import { useAppRoute } from '../../context/RouteContext';
-import { PORTAL_CREDENTIALS, type PortalRole } from '../../data/operationsSeed';
+import type { PortalRole } from '../../data/operationsSeed';
 import { SHOP_INFO } from '../../data/cakes';
 
 interface PortalLoginGateProps {
@@ -19,34 +20,29 @@ interface PortalLoginGateProps {
 }
 
 export function PortalLoginGate({ requiredRole }: PortalLoginGateProps) {
-  const { loginPortal, portalUser, logoutPortal } = useOperations();
+  const { loginPortal, portalUser, logoutPortal, storageMode } = useOperations();
   const { navigate } = useAppRoute();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
   const isAdminPortal = requiredRole === 'admin';
-  const demo = PORTAL_CREDENTIALS[requiredRole];
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     setError('');
-    const result = loginPortal(requiredRole, email, password);
-    if (!result.ok) {
-      setError(result.error ?? 'Đăng nhập không thành công.');
+    setSubmitting(true);
+    try {
+      const result = await loginPortal(requiredRole, email, password);
+      if (!result.ok) {
+        setError(result.error ?? 'Đăng nhập không thành công.');
+      }
+    } finally {
+      setSubmitting(false);
     }
-  };
-
-  const handleQuickFill = () => {
-    setEmail(demo.email);
-    setPassword(demo.password);
-    setError('');
-  };
-
-  const handleInstantLogin = () => {
-    setError('');
-    loginPortal(requiredRole, demo.email, demo.password);
   };
 
   const wrongRoleSignedIn = portalUser && requiredRole === 'admin' && portalUser.role !== 'admin';
@@ -119,7 +115,7 @@ export function PortalLoginGate({ requiredRole }: PortalLoginGateProps) {
               </p>
               <button
                 type="button"
-                onClick={logoutPortal}
+                onClick={() => void logoutPortal()}
                 className="mt-1.5 text-[10px] font-semibold tracking-[0.14em] text-[#E6CFA3] uppercase underline cursor-pointer"
               >
                 Đăng xuất tài khoản hiện tại
@@ -138,9 +134,10 @@ export function PortalLoginGate({ requiredRole }: PortalLoginGateProps) {
               <input
                 type="email"
                 required
+                autoComplete="username"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder={demo.email}
+                placeholder={isAdminPortal ? 'admin@cacao.vn' : 'staff@cacao.vn'}
                 className="w-full border border-white/15 bg-white/[0.04] py-2.5 pr-3.5 pl-10 text-base text-white placeholder:text-white/30 focus:border-[#C8A464] focus:outline-none md:text-xs"
               />
             </div>
@@ -155,9 +152,10 @@ export function PortalLoginGate({ requiredRole }: PortalLoginGateProps) {
               <input
                 type="password"
                 required
+                autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
+                placeholder="Nhập mật khẩu nội bộ"
                 className="w-full border border-white/15 bg-white/[0.04] py-2.5 pr-3.5 pl-10 text-base text-white placeholder:text-white/30 focus:border-[#C8A464] focus:outline-none md:text-xs"
               />
             </div>
@@ -172,43 +170,38 @@ export function PortalLoginGate({ requiredRole }: PortalLoginGateProps) {
 
           <button
             type="submit"
-            className="btn-sheen flex w-full items-center justify-center gap-2 bg-gradient-to-r from-[#8E152A] via-[#A61C34] to-[#8E152A] py-3.5 text-[11px] font-semibold tracking-[0.2em] text-[#FFF8EE] uppercase shadow-[0_14px_34px_rgba(158,27,50,0.45)] transition-all hover:brightness-110 cursor-pointer"
+            disabled={submitting}
+            className="btn-sheen flex w-full items-center justify-center gap-2 bg-gradient-to-r from-[#8E152A] via-[#A61C34] to-[#8E152A] py-3.5 text-[11px] font-semibold tracking-[0.2em] text-[#FFF8EE] uppercase shadow-[0_14px_34px_rgba(158,27,50,0.45)] transition-all hover:brightness-110 disabled:opacity-60 cursor-pointer"
           >
-            <KeyRound className="h-4 w-4" />
-            {isAdminPortal ? 'Đăng Nhập Admin' : 'Đăng Nhập Nhân Viên'}
+            {submitting ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <KeyRound className="h-4 w-4" />
+            )}
+            {submitting
+              ? 'Đang Xác Thực Máy Chủ...'
+              : isAdminPortal
+                ? 'Đăng Nhập Admin'
+                : 'Đăng Nhập Nhân Viên'}
           </button>
         </form>
 
-        {/* Quick Demo Access Box */}
-        <div className="mt-6 border border-[#C8A464]/25 bg-white/[0.025] p-4">
+        {/* Server-side Security Info */}
+        <div className="mt-6 border border-emerald-400/25 bg-emerald-500/[0.05] p-4">
           <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold tracking-[0.18em] text-[#E6CFA3] uppercase">
-              <Sparkles className="h-3.5 w-3.5 text-[#C8A464]" />
-              Tài Khoản Dùng Thử ({isAdminPortal ? 'Admin' : 'Staff'})
+            <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold tracking-[0.16em] text-emerald-200 uppercase">
+              <Shield className="h-3.5 w-3.5 text-emerald-400" />
+              Bảo Mật Server-Only · Zero F12
             </span>
-            <button
-              type="button"
-              onClick={handleQuickFill}
-              className="text-[10px] tracking-[0.14em] text-[#C8A464] uppercase hover:underline cursor-pointer"
-            >
-              Điền sẵn
-            </button>
+            <span className="rounded-full bg-white/10 px-2 py-0.5 font-mono text-[9px] text-white/75">
+              {storageMode === 'supabase' ? 'Supabase LIVE' : 'Chờ Env DB'}
+            </span>
           </div>
-          <div className="mt-2 space-y-1 font-mono text-[11px] text-white/75">
-            <p>
-              Email: <span className="text-[#F7F3EC]">{demo.email}</span>
-            </p>
-            <p>
-              Mật khẩu: <span className="text-[#F7F3EC]">{demo.password}</span>
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={handleInstantLogin}
-            className="mt-3 w-full border border-[#C8A464]/45 bg-[#C8A464]/10 py-2 text-[10px] font-semibold tracking-[0.18em] text-[#E6CFA3] uppercase transition-colors hover:bg-[#C8A464] hover:text-[#060811] cursor-pointer"
-          >
-            Vào Nhanh {isAdminPortal ? 'Dashboard Admin' : 'Dashboard Staff'} →
-          </button>
+          <p className="mt-2 text-[11px] leading-relaxed text-white/65">
+            Xác thực qua máy chủ Vercel bằng <strong className="text-white/90">HttpOnly Cookie</strong>{' '}
+            mã hóa HMAC-SHA256. Mật khẩu và API Key Supabase hoàn toàn không tồn tại trong mã nguồn trình
+            duyệt (F12) hay GitHub.
+          </p>
         </div>
       </div>
     </div>

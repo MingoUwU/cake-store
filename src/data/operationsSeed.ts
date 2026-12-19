@@ -204,35 +204,6 @@ export const SHIPPER_ROSTER = [
   'GrabExpress / AhaMove Thùng Lạnh',
 ];
 
-export const PORTAL_CREDENTIALS: Record<
-  PortalRole,
-  { email: string; password: string; user: PortalUser }
-> = {
-  admin: {
-    email: 'admin@cacao.vn',
-    password: 'cacao2026',
-    user: {
-      id: 'adm-01',
-      email: 'admin@cacao.vn',
-      name: 'Nguyễn Trung Nam',
-      role: 'admin',
-      title: 'Chủ Tiệm · Quản Trị Hệ Thống',
-    },
-  },
-  staff: {
-    email: 'staff@cacao.vn',
-    password: 'cacao123',
-    user: {
-      id: 'stf-01',
-      email: 'staff@cacao.vn',
-      name: 'Trần Minh Anh',
-      role: 'staff',
-      title: 'Trưởng Ca Bán Hàng & Điều Phối',
-      shift: 'afternoon',
-    },
-  },
-};
-
 export const INITIAL_SHIPPING_CONFIG: ShippingConfig = {
   shopAddress: '128 Nguyễn Huệ, Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh',
   freeShipThreshold: 500000,

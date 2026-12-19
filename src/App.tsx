@@ -88,9 +88,10 @@ function StorefrontExperience() {
 
 function AppRouterShell() {
   const { route } = useAppRoute();
-  const { portalUser } = useOperations();
+  const { portalUser, authChecking } = useOperations();
 
   if (route === 'admin') {
+    if (authChecking) return <PortalLoadingFallback />;
     if (portalUser?.role !== 'admin') {
       return <PortalLoginGate requiredRole="admin" />;
     }
@@ -102,6 +103,7 @@ function AppRouterShell() {
   }
 
   if (route === 'staff') {
+    if (authChecking) return <PortalLoadingFallback />;
     if (!portalUser) {
       return <PortalLoginGate requiredRole="staff" />;
     }

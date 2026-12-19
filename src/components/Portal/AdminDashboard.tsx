@@ -25,6 +25,8 @@ import {
   Sparkles,
   Power,
   ShieldCheck,
+  Database,
+  RefreshCw,
 } from 'lucide-react';
 import { useOperations } from '../../context/OperationsContext';
 import { useAppRoute } from '../../context/RouteContext';
@@ -286,6 +288,9 @@ function FinancialChart({ data }: { data: ChartPoint[] }) {
 
 export function AdminDashboard() {
   const {
+    storageMode,
+    syncing,
+    refreshPortalData,
     portalUser,
     logoutPortal,
     orders,
@@ -850,6 +855,24 @@ export function AdminDashboard() {
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void refreshPortalData()}
+              title={
+                storageMode === 'supabase'
+                  ? 'Đang kết nối bảo mật Supabase (Server-only API · Zero F12). Bấm để đồng bộ mới nhất.'
+                  : 'Đang chạy bộ nhớ tạm. Cấu hình biến kết nối DB bảo mật trên Vercel Dashboard để lưu Supabase vĩnh viễn.'
+              }
+              className={`hidden items-center gap-1.5 border px-2.5 py-1.5 text-[10px] font-semibold tracking-[0.1em] uppercase transition-colors cursor-pointer md:inline-flex ${
+                storageMode === 'supabase'
+                  ? 'border-emerald-400/40 bg-emerald-500/12 text-emerald-200 hover:bg-emerald-500/20'
+                  : 'border-amber-400/40 bg-amber-500/12 text-amber-200 hover:bg-amber-500/20'
+              }`}
+            >
+              <Database className="h-3 w-3" />
+              <span>{storageMode === 'supabase' ? 'Supabase Bảo Mật' : 'Chờ Env Supabase'}</span>
+              <RefreshCw className={`h-3 w-3 ${syncing ? 'animate-spin' : ''}`} />
+            </button>
             {maintenance.enabled && (
               <span className="hidden items-center gap-1.5 border border-rose-500/45 bg-rose-500/15 px-3 py-1.5 text-[10px] font-semibold tracking-[0.12em] text-rose-200 uppercase sm:inline-flex">
                 <Wrench className="h-3 w-3" />
