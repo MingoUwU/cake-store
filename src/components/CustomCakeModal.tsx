@@ -2,11 +2,12 @@ import { useEffect, useState } from 'react';
 import { Canvas, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
-import { X, Sparkles, ShoppingBag, Check } from 'lucide-react';
-import { SHOWCASE_3D_VARIANTS, formatVND, type Cake3DConfig } from '../data/cakes';
+import { X, Sparkles, ShoppingBag, Check, Wrench, Phone } from 'lucide-react';
+import { SHOWCASE_3D_VARIANTS, SHOP_INFO, formatVND, type Cake3DConfig } from '../data/cakes';
 import { RealisticCake3D, CakeStudioLighting } from './Three/RealisticCake3D';
 import { WebGLErrorBoundary } from './Three/WebGLErrorBoundary';
 import { useAtelier } from '../context/AtelierContext';
+import { useOperations } from '../context/OperationsContext';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { useIsMobile } from '../hooks/useDevicePerformance';
 
@@ -61,8 +62,10 @@ const PEDESTAL_LABELS: Record<Cake3DConfig['pedestalStyle'], string> = {
 export function CustomCakeModal() {
   const { isCustomizerOpen, customizerPreset, closeCustomizer, addToCart, setCartOpen } =
     useAtelier();
+  const { maintenance } = useOperations();
   const reducedMotion = useReducedMotion();
   const isMobile = useIsMobile();
+  const studioMaint = maintenance.modules.customizer3d;
 
   const [config, setConfig] = useState<Cake3DConfig>(SHOWCASE_3D_VARIANTS[0]);
   const [spongeLabel, setSpongeLabel] = useState('Vani Bông Lan Mềm');
@@ -85,6 +88,63 @@ export function CustomCakeModal() {
   }, [isCustomizerOpen, closeCustomizer]);
 
   if (!isCustomizerOpen) return null;
+
+  if (studioMaint.enabled) {
+    return (
+      <div
+        className="fixed inset-0 z-[88] flex items-center justify-center p-4"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Studio Thiết Kế Bánh 3D Đang Bảo Trì"
+      >
+        <div
+          className="absolute inset-0 bg-black/84 backdrop-blur-md"
+          onClick={closeCustomizer}
+        />
+        <div className="relative z-10 w-full max-w-lg border border-amber-400/40 bg-[#0A0D18] p-7 text-center text-[#F7F3EC] shadow-2xl sm:p-10">
+          <button
+            type="button"
+            onClick={closeCustomizer}
+            className="absolute top-4 right-4 flex h-9 w-9 items-center justify-center rounded-full border border-white/15 text-white/75 hover:border-[#C8A464] hover:text-white cursor-pointer"
+            aria-label="Đóng cửa sổ"
+          >
+            <X className="h-4 w-4" />
+          </button>
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-amber-400/45 bg-amber-500/15 text-amber-200">
+            <Wrench className="h-6 w-6" />
+          </div>
+          <p className="mt-5 text-[10px] font-semibold tracking-[0.22em] text-amber-300 uppercase">
+            Bảo Trì Phân Hệ · Studio 3D
+          </p>
+          <h3 className="mt-2 font-serif text-2xl font-normal sm:text-3xl">
+            Studio Thiết Kế Bánh 3D Đang Tạm Bảo Trì
+          </h3>
+          <p className="mt-3 text-xs leading-relaxed text-white/75">{studioMaint.note}</p>
+          {studioMaint.expectedResume && (
+            <p className="mt-3 inline-block border border-white/12 bg-white/[0.03] px-3 py-1.5 text-[11px] text-[#E6CFA3]">
+              Dự kiến mở lại: <strong>{studioMaint.expectedResume}</strong>
+            </p>
+          )}
+          <div className="mt-6 flex flex-col gap-2.5 sm:flex-row sm:justify-center">
+            <a
+              href={SHOP_INFO.hotlineHref}
+              className="inline-flex items-center justify-center gap-2 bg-[#9E1B32] px-5 py-3 text-[11px] font-semibold tracking-[0.16em] text-white uppercase hover:bg-[#b5223c]"
+            >
+              <Phone className="h-3.5 w-3.5" />
+              Gọi Đặt Bánh Riêng: {SHOP_INFO.hotline}
+            </a>
+            <button
+              type="button"
+              onClick={closeCustomizer}
+              className="border border-white/15 px-5 py-3 text-[11px] tracking-[0.16em] text-white/80 uppercase hover:border-[#C8A464] hover:text-[#E6CFA3] cursor-pointer"
+            >
+              Xem Bánh Mẫu Có Sẵn
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   const baseByTiers = config.tiers === 1 ? 390000 : config.tiers === 2 ? 780000 : 1150000;
   const computedPrice =

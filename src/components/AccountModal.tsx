@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { X, Sparkles, Check, LogOut, RefreshCw } from 'lucide-react';
+import { X, Sparkles, Check, LogOut, RefreshCw, Wrench } from 'lucide-react';
 import { useAtelier } from '../context/AtelierContext';
 import { useOperations } from '../context/OperationsContext';
 
@@ -14,6 +14,7 @@ export function AccountModal() {
     () => clientSession?.memberLabel ?? null
   );
   const [syncingVersion, setSyncingVersion] = useState(false);
+  const memberMaint = maintenance.modules.memberLogin;
 
   if (!isAccountOpen) return null;
 
@@ -85,6 +86,21 @@ export function AccountModal() {
             </span>
           )}
         </div>
+
+        {memberMaint.enabled && (
+          <div className="mt-4 flex items-start gap-2.5 border border-amber-400/40 bg-amber-500/12 p-3 text-[11px] leading-relaxed text-amber-100">
+            <Wrench className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
+            <div>
+              <p className="font-semibold text-amber-200">Cổng Thành Viên Đang Bảo Trì</p>
+              <p className="mt-0.5">{memberMaint.note}</p>
+              {memberMaint.expectedResume && (
+                <p className="mt-1 text-[10px] text-amber-200/80">
+                  Dự kiến mở lại: {memberMaint.expectedResume}
+                </p>
+              )}
+            </div>
+          </div>
+        )}
 
         {isOnLegacySession && (
           <div className="mt-4 border border-amber-400/35 bg-amber-500/10 px-3.5 py-2.5 text-[11px] leading-relaxed text-amber-100">
@@ -220,14 +236,16 @@ export function AccountModal() {
 
               <button
                 type="submit"
-                disabled={syncingVersion}
-                className="btn-sheen mt-2 w-full bg-[#9E1B32] py-3.5 text-[11px] font-medium tracking-[0.2em] text-white uppercase transition-colors hover:bg-[#b5223c] disabled:opacity-60 cursor-pointer"
+                disabled={syncingVersion || memberMaint.enabled}
+                className="btn-sheen mt-2 w-full bg-[#9E1B32] py-3.5 text-[11px] font-medium tracking-[0.2em] text-white uppercase transition-colors hover:bg-[#b5223c] disabled:opacity-45 cursor-pointer"
               >
-                {syncingVersion
-                  ? 'Đang Đồng Bộ Phiên Bản...'
-                  : mode === 'signin'
-                    ? 'Đăng Nhập Ngay'
-                    : 'Tạo Tài Khoản'}
+                {memberMaint.enabled
+                  ? 'Đang Bảo Trì Đăng Nhập'
+                  : syncingVersion
+                    ? 'Đang Đồng Bộ Phiên Bản...'
+                    : mode === 'signin'
+                      ? 'Đăng Nhập Ngay'
+                      : 'Tạo Tài Khoản'}
               </button>
             </form>
           </>

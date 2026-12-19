@@ -127,6 +127,22 @@ export interface MaintenanceLog {
 
 export type MaintenanceMode = 'full_site' | 'orders_only' | 'graceful_drain';
 
+export type MaintenanceModuleKey =
+  | 'bankTransfer'
+  | 'deliveryShipping'
+  | 'onlineCheckout'
+  | 'customizer3d'
+  | 'promotions'
+  | 'memberLogin';
+
+export interface ModuleMaintenanceItem {
+  enabled: boolean;
+  note: string;
+  expectedResume?: string;
+}
+
+export type MaintenanceModulesMap = Record<MaintenanceModuleKey, ModuleMaintenanceItem>;
+
 export interface MaintenanceConfig {
   enabled: boolean;
   mode: MaintenanceMode;
@@ -138,6 +154,7 @@ export interface MaintenanceConfig {
   activatedAt?: string | null;
   showLegacyNotice?: boolean;
   updatedAt?: string;
+  modules: MaintenanceModulesMap;
 }
 
 export interface PromoBannerConfig {
@@ -288,6 +305,39 @@ export const INITIAL_PROMO_BANNER: PromoBannerConfig = {
   code: 'CACAO15',
 };
 
+export const INITIAL_MAINTENANCE_MODULES: MaintenanceModulesMap = {
+  bankTransfer: {
+    enabled: false,
+    note: 'Cổng chuyển khoản Ngân hàng / VietQR (Napas 247) đang bảo trì định kỳ. Quý khách vui lòng chọn Thanh toán tiền mặt (COD) khi nhận bánh.',
+    expectedResume: '01:00 hôm nay',
+  },
+  deliveryShipping: {
+    enabled: false,
+    note: 'Đội xe giao bánh giữ lạnh đang quá tải / thời tiết xấu. Tiệm tạm chỉ nhận khách ghé lấy trực tiếp tại cửa hàng.',
+    expectedResume: 'Sau 60 phút',
+  },
+  onlineCheckout: {
+    enabled: false,
+    note: 'Hệ thống nhận đơn online đang bảo trì ngắn. Quý khách vẫn xem bánh bình thường và gọi Hotline để chốt đơn nhanh.',
+    expectedResume: '22:30 hôm nay',
+  },
+  customizer3d: {
+    enabled: false,
+    note: 'Studio Thiết Kế Bánh 3D đang bảo trì / bếp tạm ngưng nhận bánh tạo hình riêng. Quý khách vui lòng chọn các mẫu bánh có sẵn nhé!',
+    expectedResume: '08:00 ngày mai',
+  },
+  promotions: {
+    enabled: false,
+    note: 'Hệ thống áp mã ưu đãi & voucher đang được nâng cấp. Tạm ngưng nhập mã giảm giá trong ít phút.',
+    expectedResume: 'Trong 30 phút',
+  },
+  memberLogin: {
+    enabled: false,
+    note: 'Cổng tài khoản thành viên đang bảo trì đồng bộ dữ liệu. Quý khách vẫn đặt bánh tự do không cần đăng nhập.',
+    expectedResume: 'Trong 30 phút',
+  },
+};
+
 export const INITIAL_MAINTENANCE: MaintenanceConfig = {
   enabled: false,
   mode: 'full_site',
@@ -299,6 +349,7 @@ export const INITIAL_MAINTENANCE: MaintenanceConfig = {
   releaseVersion: 'v1.0.0',
   activatedAt: null,
   showLegacyNotice: true,
+  modules: INITIAL_MAINTENANCE_MODULES,
 };
 
 export const INITIAL_MAINTENANCE_LOGS: MaintenanceLog[] = [

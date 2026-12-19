@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   X,
   Plus,
@@ -14,6 +14,9 @@ import {
   Truck,
   Store,
   AlertTriangle,
+  Landmark,
+  Banknote,
+  Wrench,
 } from 'lucide-react';
 import { useAtelier } from '../context/AtelierContext';
 import { useOperations } from '../context/OperationsContext';
@@ -46,6 +49,7 @@ export function CartDrawer() {
   const [customerPhone, setCustomerPhone] = useState('');
   const [deliveryDate, setDeliveryDate] = useState('2026-12-20');
   const [deliveryType, setDeliveryType] = useState<'delivery' | 'pickup'>('delivery');
+  const [paymentMethod, setPaymentMethod] = useState<'cash' | 'transfer'>('cash');
   const [deliveryAddress, setDeliveryAddress] = useState('');
   const [selectedZoneId, setSelectedZoneId] = useState(shipping.zones[0]?.id ?? 'z1');
   const [isExpressCold, setIsExpressCold] = useState(false);
@@ -55,23 +59,48 @@ export function CartDrawer() {
   const [checkedOut, setCheckedOut] = useState(false);
   const [orderRef, setOrderRef] = useState('');
 
+  const bankMaint = maintenance.modules.bankTransfer;
+  const shipMaint = maintenance.modules.deliveryShipping;
+  const promoMaint = maintenance.modules.promotions;
+  const checkoutMaint = maintenance.modules.onlineCheckout;
+
+  // Real-time auto-fallback when Admin toggles Bank Transfer or Delivery maintenance ON
+  useEffect(() => {
+    if (bankMaint.enabled && paymentMethod === 'transfer') {
+      setPaymentMethod('cash');
+    }
+  }, [bankMaint.enabled, paymentMethod]);
+
+  useEffect(() => {
+    if (shipMaint.enabled && deliveryType === 'delivery') {
+      setDeliveryType('pickup');
+    }
+  }, [shipMaint.enabled, deliveryType]);
+
+  const effectiveDeliveryType = shipMaint.enabled ? 'pickup' : deliveryType;
+  const effectivePaymentMethod = bankMaint.enabled ? 'cash' : paymentMethod;
+
   const activePromos = useMemo(() => promotions.filter((p) => p.active), [promotions]);
   const selectedZone =
     shipping.zones.find((z) => z.id === selectedZoneId) ?? shipping.zones[0];
-  const distanceKm = deliveryType === 'delivery' ? selectedZone?.maxKm ?? 3 : 0;
+  const distanceKm = effectiveDeliveryType === 'delivery' ? selectedZone?.maxKm ?? 3 : 0;
 
   const promoEval = useMemo(
-    () => evaluatePromo(promoCode, cartSubtotal),
-    [evaluatePromo, promoCode, cartSubtotal]
+    () =>
+      promoMaint.enabled
+        ? { valid: false, discount: 0, freeShipping: false, message: '' }
+        : evaluatePromo(promoCode, cartSubtotal),
+    [promoMaint.enabled, evaluatePromo, promoCode, cartSubtotal]
   );
 
   const deliveryFee =
-    cart.length > 0 && deliveryType === 'delivery'
+    cart.length > 0 && effectiveDeliveryType === 'delivery'
       ? calculateShippingFee(distanceKm, cartSubtotal, isExpressCold, promoEval.freeShipping)
       : 0;
   const total = Math.max(0, cartSubtotal - promoEval.discount + deliveryFee);
 
-  const ordersPaused = maintenance.enabled && maintenance.mode === 'orders_only';
+  const ordersPaused =
+    (maintenance.enabled && maintenance.mode === 'orders_only') || checkoutMaint.enabled;
 
   const handleCheckout = (e: React.FormEvent) => {
     e.preventDefault();
@@ -79,19 +108,22 @@ export function CartDrawer() {
 
     const created = createOrder({
       deliveryDate,
-      deliverySlot: deliveryType === 'delivery' ? 'Giao theo hẹn xác nhận' : 'Nhận trực tiếp tại tiệm',
+      deliverySlot:
+        effectiveDeliveryType === 'delivery'
+          ? 'Giao theo hẹn xác nhận'
+          : 'Nhận trực tiếp tại tiệm',
       channel: 'online',
-      paymentMethod: 'cash',
+      paymentMethod: effectivePaymentMethod,
       paid: false,
       customerName: customerName.trim() || 'Khách Đặt Online',
       customerPhone: customerPhone.trim(),
-      deliveryType,
+      deliveryType: effectiveDeliveryType,
       deliveryAddress:
-        deliveryType === 'delivery'
+        effectiveDeliveryType === 'delivery'
           ? deliveryAddress.trim() || 'Tiệm sẽ gọi xác nhận địa chỉ chi tiết'
           : 'Khách ghé nhận tại Tiệm Bánh CACAO',
       distanceKm,
-      isExpressCold: deliveryType === 'delivery' ? isExpressCold : false,
+      isExpressCold: effectiveDeliveryType === 'delivery' ? isExpressCold : false,
       items: cart.map((item) => ({
         productId: item.productId,
         name: item.name,
@@ -224,7 +256,8 @@ export function CartDrawer() {
                   <div>
                     <p className="font-semibold">Tiệm đang tạm bảo trì nhận đơn online</p>
                     <p className="mt-0.5 text-[11px] text-amber-100/80">
-                      {maintenance.message} (Dự kiến mở lại: {maintenance.expectedResume})
+                      {checkoutMaint.enabled ? checkoutMaint.note : maintenance.message} (Dự kiến mở
+                      lại: {checkoutMaint.enabled ? checkoutMaint.expectedResume || maintenance.expectedResume : maintenance.expectedResume})
                     </p>
                   </div>
                 </div>
@@ -294,31 +327,115 @@ export function CartDrawer() {
               ))}
 
               {/* Delivery vs Pickup */}
-              <div className="grid grid-cols-2 gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={() => setDeliveryType('delivery')}
-                  className={`flex items-center justify-center gap-1.5 border py-2.5 text-[10px] font-semibold tracking-[0.12em] uppercase cursor-pointer ${
-                    deliveryType === 'delivery'
-                      ? 'border-[#C8A464] bg-[#C8A464]/16 text-[#E6CFA3]'
-                      : 'border-white/12 text-white/60'
-                  }`}
-                >
-                  <Truck className="h-3.5 w-3.5" />
-                  Giao Tận Nơi
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setDeliveryType('pickup')}
-                  className={`flex items-center justify-center gap-1.5 border py-2.5 text-[10px] font-semibold tracking-[0.12em] uppercase cursor-pointer ${
-                    deliveryType === 'pickup'
-                      ? 'border-[#C8A464] bg-[#C8A464]/16 text-[#E6CFA3]'
-                      : 'border-white/12 text-white/60'
-                  }`}
-                >
-                  <Store className="h-3.5 w-3.5" />
-                  Nhận Tại Tiệm
-                </button>
+              <div className="space-y-2 pt-1">
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    disabled={shipMaint.enabled}
+                    onClick={() => setDeliveryType('delivery')}
+                    className={`flex flex-col items-center justify-center gap-1 border py-2.5 text-[10px] font-semibold tracking-[0.12em] uppercase transition-colors ${
+                      shipMaint.enabled
+                        ? 'cursor-not-allowed border-amber-500/35 bg-amber-500/8 text-amber-200/70'
+                        : effectiveDeliveryType === 'delivery'
+                          ? 'cursor-pointer border-[#C8A464] bg-[#C8A464]/16 text-[#E6CFA3]'
+                          : 'cursor-pointer border-white/12 text-white/60'
+                    }`}
+                  >
+                    <span className="inline-flex items-center gap-1.5">
+                      <Truck className="h-3.5 w-3.5" />
+                      Giao Tận Nơi
+                    </span>
+                    {shipMaint.enabled && (
+                      <span className="text-[8px] font-normal tracking-[0.08em] text-amber-300">
+                        Đang bảo trì ship
+                      </span>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDeliveryType('pickup')}
+                    className={`flex items-center justify-center gap-1.5 border py-2.5 text-[10px] font-semibold tracking-[0.12em] uppercase cursor-pointer ${
+                      effectiveDeliveryType === 'pickup'
+                        ? 'border-[#C8A464] bg-[#C8A464]/16 text-[#E6CFA3]'
+                        : 'border-white/12 text-white/60'
+                    }`}
+                  >
+                    <Store className="h-3.5 w-3.5" />
+                    Nhận Tại Tiệm
+                  </button>
+                </div>
+                {shipMaint.enabled && (
+                  <p className="flex items-start gap-2 border border-amber-400/35 bg-amber-500/10 px-2.5 py-2 text-[11px] text-amber-200">
+                    <Wrench className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                    <span>
+                      {shipMaint.note}
+                      {shipMaint.expectedResume ? ` (Dự kiến: ${shipMaint.expectedResume})` : ''}
+                    </span>
+                  </p>
+                )}
+              </div>
+
+              {/* Payment Method: COD vs Bank Transfer (supports real-time Bank Maintenance!) */}
+              <div className="space-y-2">
+                <label className="block text-[10px] tracking-[0.16em] text-white/55 uppercase">
+                  Phương Thức Thanh Toán
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setPaymentMethod('cash')}
+                    className={`flex items-center justify-center gap-1.5 border py-2.5 text-[10px] font-semibold tracking-[0.1em] uppercase cursor-pointer ${
+                      effectivePaymentMethod === 'cash'
+                        ? 'border-[#C8A464] bg-[#C8A464]/16 text-[#E6CFA3]'
+                        : 'border-white/12 text-white/60'
+                    }`}
+                  >
+                    <Banknote className="h-3.5 w-3.5" />
+                    Tiền Mặt (COD)
+                  </button>
+                  <button
+                    type="button"
+                    disabled={bankMaint.enabled}
+                    onClick={() => setPaymentMethod('transfer')}
+                    className={`flex flex-col items-center justify-center gap-0.5 border py-2.5 text-[10px] font-semibold tracking-[0.1em] uppercase transition-colors ${
+                      bankMaint.enabled
+                        ? 'cursor-not-allowed border-amber-500/40 bg-amber-500/10 text-amber-200/75'
+                        : effectivePaymentMethod === 'transfer'
+                          ? 'cursor-pointer border-[#C8A464] bg-[#C8A464]/16 text-[#E6CFA3]'
+                          : 'cursor-pointer border-white/12 text-white/60'
+                    }`}
+                  >
+                    <span className="inline-flex items-center gap-1.5">
+                      <Landmark className="h-3.5 w-3.5" />
+                      Chuyển Khoản QR
+                    </span>
+                    {bankMaint.enabled && (
+                      <span className="text-[8px] font-normal tracking-[0.08em] text-amber-300">
+                        Đang bảo trì ngân hàng
+                      </span>
+                    )}
+                  </button>
+                </div>
+
+                {bankMaint.enabled ? (
+                  <p className="flex items-start gap-2 border border-amber-400/40 bg-amber-500/12 px-2.5 py-2 text-[11px] leading-relaxed text-amber-100">
+                    <Landmark className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-300" />
+                    <span>
+                      <strong className="text-amber-200">Bảo trì ngân hàng: </strong>
+                      {bankMaint.note}
+                      {bankMaint.expectedResume ? ` (Dự kiến mở lại: ${bankMaint.expectedResume})` : ''}
+                    </span>
+                  </p>
+                ) : effectivePaymentMethod === 'transfer' ? (
+                  <div className="border border-[#C8A464]/30 bg-white/[0.025] px-3 py-2 text-[11px] text-white/75">
+                    <p className="font-medium text-[#E6CFA3]">
+                      Vietcombank / Napas 247 · Tiệm Bánh CACAO
+                    </p>
+                    <p className="mt-0.5 text-[10px] text-white/55">
+                      Nhân viên sẽ gửi mã VietQR kèm tổng tiền chính xác qua Zalo ngay khi xác nhận đơn.
+                    </p>
+                  </div>
+                ) : null}
               </div>
 
               <div className="space-y-3">
@@ -350,7 +467,7 @@ export function CartDrawer() {
                   </div>
                 </div>
 
-                {deliveryType === 'delivery' && (
+                {effectiveDeliveryType === 'delivery' && (
                   <div className="space-y-2.5 border border-[#C8A464]/25 bg-white/[0.02] p-3">
                     <div className="flex items-center justify-between gap-2">
                       <label className="flex items-center gap-1 text-[10px] tracking-[0.16em] text-[#E6CFA3] uppercase">
@@ -434,39 +551,51 @@ export function CartDrawer() {
                     <Tag className="h-3 w-3 text-[#C8A464]" />
                     Mã Ưu Đãi / Khuyến Mãi
                   </label>
-                  <input
-                    type="text"
-                    value={promoCode}
-                    onChange={(e) => setPromoCode(e.target.value.toUpperCase())}
-                    placeholder="Nhập mã (VD: CACAO15, FREESHIP)..."
-                    className="mt-1.5 w-full border border-white/15 bg-white/[0.04] px-3 py-2 font-mono text-base text-[#E6CFA3] uppercase placeholder:font-sans placeholder:text-white/30 focus:border-[#C8A464] focus:outline-none md:text-xs"
-                  />
-                  {activePromos.length > 0 && (
-                    <div className="mt-1.5 flex flex-wrap gap-1.5">
-                      {activePromos.map((p) => (
-                        <button
-                          key={p.id}
-                          type="button"
-                          onClick={() => setPromoCode(p.code)}
-                          className={`border px-2 py-0.5 font-mono text-[9px] transition-colors cursor-pointer ${
-                            promoCode === p.code
-                              ? 'border-[#E6CFA3] bg-[#C8A464]/20 text-[#FFF8EE]'
-                              : 'border-[#C8A464]/35 text-[#E6CFA3]/80 hover:border-[#E6CFA3]'
+                  {promoMaint.enabled ? (
+                    <div className="mt-1.5 flex items-start gap-2 border border-amber-400/35 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-200">
+                      <Wrench className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                      <span>
+                        {promoMaint.note}
+                        {promoMaint.expectedResume ? ` (${promoMaint.expectedResume})` : ''}
+                      </span>
+                    </div>
+                  ) : (
+                    <>
+                      <input
+                        type="text"
+                        value={promoCode}
+                        onChange={(e) => setPromoCode(e.target.value.toUpperCase())}
+                        placeholder="Nhập mã (VD: CACAO15, FREESHIP)..."
+                        className="mt-1.5 w-full border border-white/15 bg-white/[0.04] px-3 py-2 font-mono text-base text-[#E6CFA3] uppercase placeholder:font-sans placeholder:text-white/30 focus:border-[#C8A464] focus:outline-none md:text-xs"
+                      />
+                      {activePromos.length > 0 && (
+                        <div className="mt-1.5 flex flex-wrap gap-1.5">
+                          {activePromos.map((p) => (
+                            <button
+                              key={p.id}
+                              type="button"
+                              onClick={() => setPromoCode(p.code)}
+                              className={`border px-2 py-0.5 font-mono text-[9px] transition-colors cursor-pointer ${
+                                promoCode === p.code
+                                  ? 'border-[#E6CFA3] bg-[#C8A464]/20 text-[#FFF8EE]'
+                                  : 'border-[#C8A464]/35 text-[#E6CFA3]/80 hover:border-[#E6CFA3]'
+                              }`}
+                            >
+                              {p.code}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                      {promoCode && promoEval.message && (
+                        <p
+                          className={`mt-1 text-[11px] ${
+                            promoEval.valid ? 'text-emerald-300' : 'text-amber-300'
                           }`}
                         >
-                          {p.code}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                  {promoCode && promoEval.message && (
-                    <p
-                      className={`mt-1 text-[11px] ${
-                        promoEval.valid ? 'text-emerald-300' : 'text-amber-300'
-                      }`}
-                    >
-                      {promoEval.message}
-                    </p>
+                          {promoEval.message}
+                        </p>
+                      )}
+                    </>
                   )}
                 </div>
 
@@ -502,7 +631,9 @@ export function CartDrawer() {
                 )}
                 <div className="flex justify-between">
                   <span>
-                    {deliveryType === 'pickup' ? 'Nhận tại tiệm' : 'Phí giao bánh tận tay'}
+                    {effectiveDeliveryType === 'pickup'
+                      ? 'Nhận tại tiệm'
+                      : 'Phí giao bánh tận tay'}
                   </span>
                   <span className="text-white">
                     {deliveryFee === 0 ? 'Miễn phí' : formatVND(deliveryFee)}

@@ -30,6 +30,8 @@ import {
   Radio,
   GitBranch,
   Users,
+  Landmark,
+  UserCheck,
 } from 'lucide-react';
 import { useOperations } from '../../context/OperationsContext';
 import { useAppRoute } from '../../context/RouteContext';
@@ -39,6 +41,7 @@ import {
   SHIFT_META,
   YEARLY_BASELINE_STATS,
   type IngredientPurchase,
+  type MaintenanceModuleKey,
   type MonthlyExpense,
   type PromotionRule,
   type ShiftId,
@@ -317,6 +320,7 @@ export function AdminDashboard() {
     maintenance,
     maintenanceLogs,
     updateMaintenance,
+    updateMaintenanceModule,
     bumpReleaseVersion,
     addMaintenanceLog,
     toggleMaintenanceLogStatus,
@@ -638,6 +642,11 @@ export function AdminDashboard() {
     notify('Đã lên lịch bảo trì thiết bị bếp!');
   };
 
+  const activeMaintenanceModulesCount = useMemo(
+    () => Object.values(maintenance.modules).filter((m) => m.enabled).length,
+    [maintenance.modules]
+  );
+
   const navItems: { id: AdminTab; label: string; icon: typeof BarChart3; badge?: string }[] = [
     { id: 'analytics', label: 'Doanh Thu & Lợi Nhuận', icon: BarChart3 },
     {
@@ -658,7 +667,11 @@ export function AdminDashboard() {
       id: 'maintenance',
       label: 'Bảo Trì & Hệ Thống',
       icon: Wrench,
-      badge: maintenance.enabled ? 'ON' : undefined,
+      badge: maintenance.enabled
+        ? 'ON'
+        : activeMaintenanceModulesCount > 0
+          ? `${activeMaintenanceModulesCount} mục`
+          : undefined,
     },
   ];
 
@@ -2151,6 +2164,165 @@ export function AdminDashboard() {
                         Kiểm tra trang khách →
                       </button>
                     </div>
+                  </div>
+                </div>
+
+                {/* Module-Level Real-Time Maintenance Switches (Bank Transfer, Delivery, 3D Studio, etc.) */}
+                <div className="border border-[#C8A464]/30 bg-white/[0.025] p-5">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <p className="text-[10px] tracking-[0.2em] text-[#C8A464] uppercase">
+                          Bảo Trì Riêng Từng Phân Hệ · Real-Time
+                        </p>
+                        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/35 bg-emerald-500/12 px-2 py-0.5 text-[9px] font-semibold tracking-[0.1em] text-emerald-200 uppercase">
+                          <Radio className="h-2.5 w-2.5 animate-pulse" />
+                          Bật Là Áp Dụng Ngay
+                        </span>
+                      </div>
+                      <h3 className="mt-0.5 font-serif text-xl">
+                        Tùy Chọn Bảo Trì Riêng (Ngân Hàng, Giao Hàng, Studio 3D...)
+                      </h3>
+                      <p className="mt-1 text-xs text-white/60">
+                        Bật bảo trì từng dịch vụ độc lập (giống bảo trì Ngân hàng / Napas 247) — các
+                        phần khác của website vẫn bán bánh bình thường.
+                      </p>
+                    </div>
+                    {activeMaintenanceModulesCount > 0 && (
+                      <span className="border border-amber-400/45 bg-amber-500/15 px-3 py-1 font-mono text-[10px] font-semibold text-amber-200">
+                        Đang bảo trì {activeMaintenanceModulesCount}/6 phân hệ
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                    {(
+                      [
+                        {
+                          key: 'bankTransfer' as MaintenanceModuleKey,
+                          title: 'Ngân Hàng / Chuyển Khoản QR',
+                          subtitle: 'Khóa thanh toán chuyển khoản · tự chuyển khách sang COD tiền mặt',
+                          icon: Landmark,
+                        },
+                        {
+                          key: 'deliveryShipping' as MaintenanceModuleKey,
+                          title: 'Giao Hàng Tận Nơi (Xe Lạnh)',
+                          subtitle: 'Khóa chọn giao ship khi mưa bão / quá tải · chỉ nhận lấy tại tiệm',
+                          icon: Truck,
+                        },
+                        {
+                          key: 'onlineCheckout' as MaintenanceModuleKey,
+                          title: 'Nhận Đơn Thanh Toán Online',
+                          subtitle: 'Vẫn cho xem bánh & 3D, tạm khóa nút Xác Nhận Đặt Bánh',
+                          icon: ShoppingBag,
+                        },
+                        {
+                          key: 'customizer3d' as MaintenanceModuleKey,
+                          title: 'Studio Thiết Kế Bánh 3D',
+                          subtitle: 'Tạm bảo trì đặt bánh tạo hình riêng khi bếp quá tải',
+                          icon: Sparkles,
+                        },
+                        {
+                          key: 'promotions' as MaintenanceModuleKey,
+                          title: 'Mã Ưu Đãi & Khuyến Mãi',
+                          subtitle: 'Tạm ngưng ô nhập mã giảm giá / nâng cấp voucher',
+                          icon: Tag,
+                        },
+                        {
+                          key: 'memberLogin' as MaintenanceModuleKey,
+                          title: 'Đăng Nhập Thành Viên',
+                          subtitle: 'Tạm bảo trì tài khoản khách · vẫn đặt bánh không cần login',
+                          icon: UserCheck,
+                        },
+                      ] as const
+                    ).map((item) => {
+                      const Icon = item.icon;
+                      const cfg = maintenance.modules[item.key];
+                      return (
+                        <div
+                          key={item.key}
+                          className={`border p-3.5 transition-colors ${
+                            cfg.enabled
+                              ? 'border-amber-400/55 bg-amber-500/[0.09]'
+                              : 'border-white/10 bg-black/25'
+                          }`}
+                        >
+                          <div className="flex items-start justify-between gap-2.5">
+                            <div className="flex items-start gap-2.5">
+                              <span
+                                className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border ${
+                                  cfg.enabled
+                                    ? 'border-amber-400/60 bg-amber-500/20 text-amber-200'
+                                    : 'border-white/15 bg-white/[0.04] text-[#E6CFA3]'
+                                }`}
+                              >
+                                <Icon className="h-4 w-4" />
+                              </span>
+                              <div>
+                                <p className="text-xs font-semibold text-white">{item.title}</p>
+                                <p className="mt-0.5 text-[10px] leading-relaxed text-white/55">
+                                  {item.subtitle}
+                                </p>
+                              </div>
+                            </div>
+
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const next = !cfg.enabled;
+                                updateMaintenanceModule(item.key, { enabled: next }, true);
+                                notify(
+                                  next
+                                    ? `Đã BẬT bảo trì Real-Time: ${item.title}`
+                                    : `Đã TẮT bảo trì Real-Time: ${item.title}`
+                                );
+                              }}
+                              className={`shrink-0 px-2.5 py-1 text-[9px] font-semibold tracking-[0.12em] uppercase transition-colors cursor-pointer ${
+                                cfg.enabled
+                                  ? 'bg-amber-400 text-[#060811] hover:bg-amber-300'
+                                  : 'border border-emerald-400/40 bg-emerald-500/12 text-emerald-200 hover:bg-emerald-500/25'
+                              }`}
+                            >
+                              {cfg.enabled ? 'Đang Bảo Trì' : 'Đang Chạy'}
+                            </button>
+                          </div>
+
+                          <div className="mt-3 space-y-2 border-t border-white/10 pt-2.5">
+                            <input
+                              type="text"
+                              value={cfg.note}
+                              onChange={(e) =>
+                                updateMaintenanceModule(
+                                  item.key,
+                                  { note: e.target.value },
+                                  false
+                                )
+                              }
+                              placeholder="Thông báo hiển thị cho khách..."
+                              className="w-full border border-white/12 bg-black/35 px-2.5 py-1.5 text-base text-white/90 placeholder:text-white/30 focus:border-[#C8A464] focus:outline-none md:text-[11px]"
+                            />
+                            <div className="flex items-center gap-2">
+                              <span className="shrink-0 text-[9px] tracking-[0.12em] text-white/45 uppercase">
+                                Dự kiến xong:
+                              </span>
+                              <input
+                                type="text"
+                                value={cfg.expectedResume ?? ''}
+                                onChange={(e) =>
+                                  updateMaintenanceModule(
+                                    item.key,
+                                    { expectedResume: e.target.value },
+                                    false
+                                  )
+                                }
+                                placeholder="VD: 01:00 hôm nay"
+                                className="w-full border border-white/12 bg-black/35 px-2 py-1 text-base text-[#E6CFA3] placeholder:text-white/30 focus:border-[#C8A464] focus:outline-none md:text-[10px]"
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
 

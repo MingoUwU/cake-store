@@ -140,7 +140,7 @@ export async function POST(request: Request): Promise<Response> {
         ? body.id
         : `CACAO-${Math.floor(100000 + Math.random() * 900000)}`;
 
-    const normalizedOrder = {
+    const normalizedOrder: Record<string, unknown> = {
       ...body,
       id: orderId,
       createdAt: new Date().toISOString(),
@@ -170,6 +170,7 @@ export async function POST(request: Request): Promise<Response> {
       enabled?: boolean;
       mode?: string;
       activatedAt?: string | null;
+      modules?: Record<string, { enabled?: boolean; note?: string }>;
     } | null;
 
     if (maint?.enabled) {
@@ -189,6 +190,38 @@ export async function POST(request: Request): Promise<Response> {
           503
         );
       }
+    }
+
+    // Enforce module-level real-time maintenance rules (e.g., Bank Transfer / Delivery / Checkout)
+    const mods = maint?.modules ?? {};
+    if (mods.onlineCheckout?.enabled) {
+      metric('orders.created', 1, { channel: 'online', outcome: 'module_checkout_maintenance' });
+      return jsonResponse(
+        { error: mods.onlineCheckout.note || 'Hệ thống đặt đơn online đang bảo trì.' },
+        503
+      );
+    }
+    if (mods.bankTransfer?.enabled && normalizedOrder.paymentMethod === 'transfer') {
+      metric('orders.created', 1, { channel: 'online', outcome: 'module_bank_maintenance' });
+      return jsonResponse(
+        {
+          error:
+            mods.bankTransfer.note ||
+            'Cổng chuyển khoản ngân hàng đang bảo trì. Vui lòng chọn thanh toán tiền mặt (COD).',
+        },
+        503
+      );
+    }
+    if (mods.deliveryShipping?.enabled && normalizedOrder.deliveryType === 'delivery') {
+      metric('orders.created', 1, { channel: 'online', outcome: 'module_delivery_maintenance' });
+      return jsonResponse(
+        {
+          error:
+            mods.deliveryShipping.note ||
+            'Dịch vụ giao hàng tận nơi đang tạm bảo trì. Vui lòng chọn Nhận tại tiệm.',
+        },
+        503
+      );
     }
 
     const dbRow = mapOrderToDb(normalizedOrder);

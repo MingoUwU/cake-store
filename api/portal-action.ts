@@ -367,9 +367,15 @@ export async function POST(request: Request): Promise<Response> {
           activatedAt = nowIso;
         }
 
+        const prevModules = (prevVal.modules ?? {}) as Record<string, unknown>;
+        const incomingModules = (incoming.modules ?? {}) as Record<string, unknown>;
         const canonicalValue = {
           ...prevVal,
           ...incoming,
+          modules: {
+            ...prevModules,
+            ...incomingModules,
+          },
           releaseVersion: String(incoming.releaseVersion ?? prevVal.releaseVersion ?? 'v1.0.0'),
           activatedAt,
           updatedAt: nowIso,

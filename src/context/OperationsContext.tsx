@@ -4,6 +4,7 @@ import {
   INITIAL_EXPENSES,
   INITIAL_INGREDIENTS,
   INITIAL_MAINTENANCE,
+  INITIAL_MAINTENANCE_MODULES,
   INITIAL_MAINTENANCE_LOGS,
   INITIAL_ORDERS,
   INITIAL_PROMO_BANNER,
@@ -15,6 +16,8 @@ import {
   type IngredientPurchase,
   type MaintenanceConfig,
   type MaintenanceLog,
+  type MaintenanceModuleKey,
+  type ModuleMaintenanceItem,
   type MonthlyExpense,
   type OrderStatus,
   type PortalRole,
@@ -75,6 +78,28 @@ const DEFAULT_STATE: PersistedOperationsState = {
   shiftHandovers: INITIAL_SHIFT_HANDOVERS,
 };
 
+function mergeMaintenanceConfig(raw?: Partial<MaintenanceConfig> | null): MaintenanceConfig {
+  const incomingModules = raw?.modules ?? ({} as Partial<MaintenanceConfig['modules']>);
+  return {
+    ...INITIAL_MAINTENANCE,
+    ...(raw ?? {}),
+    modules: {
+      bankTransfer: { ...INITIAL_MAINTENANCE_MODULES.bankTransfer, ...(incomingModules.bankTransfer ?? {}) },
+      deliveryShipping: {
+        ...INITIAL_MAINTENANCE_MODULES.deliveryShipping,
+        ...(incomingModules.deliveryShipping ?? {}),
+      },
+      onlineCheckout: {
+        ...INITIAL_MAINTENANCE_MODULES.onlineCheckout,
+        ...(incomingModules.onlineCheckout ?? {}),
+      },
+      customizer3d: { ...INITIAL_MAINTENANCE_MODULES.customizer3d, ...(incomingModules.customizer3d ?? {}) },
+      promotions: { ...INITIAL_MAINTENANCE_MODULES.promotions, ...(incomingModules.promotions ?? {}) },
+      memberLogin: { ...INITIAL_MAINTENANCE_MODULES.memberLogin, ...(incomingModules.memberLogin ?? {}) },
+    },
+  };
+}
+
 function loadLocalFallbackState(): PersistedOperationsState {
   if (typeof window === 'undefined') return DEFAULT_STATE;
   try {
@@ -85,7 +110,7 @@ function loadLocalFallbackState(): PersistedOperationsState {
       ...DEFAULT_STATE,
       ...parsed,
       shipping: { ...DEFAULT_STATE.shipping, ...(parsed.shipping ?? {}) },
-      maintenance: { ...DEFAULT_STATE.maintenance, ...(parsed.maintenance ?? {}) },
+      maintenance: mergeMaintenanceConfig(parsed.maintenance),
       promoBanner: { ...DEFAULT_STATE.promoBanner, ...(parsed.promoBanner ?? {}) },
     };
   } catch {
@@ -251,6 +276,11 @@ interface OperationsContextValue {
   maintenance: MaintenanceConfig;
   maintenanceLogs: MaintenanceLog[];
   updateMaintenance: (patch: Partial<MaintenanceConfig>, immediate?: boolean) => void;
+  updateMaintenanceModule: (
+    moduleKey: MaintenanceModuleKey,
+    patch: Partial<ModuleMaintenanceItem>,
+    immediate?: boolean
+  ) => void;
   bumpReleaseVersion: (nextVersion?: string) => string;
   addMaintenanceLog: (entry: Omit<MaintenanceLog, 'id'>) => void;
   toggleMaintenanceLogStatus: (id: string) => void;
@@ -335,7 +365,7 @@ export function OperationsProvider({ children }: { children: React.ReactNode }) 
     const serverTime = pubData.serverTime ?? new Date().toISOString();
     lastServerTimeRef.current = serverTime;
     const resolvedMaintenance: MaintenanceConfig = pubData.maintenance
-      ? { ...DEFAULT_STATE.maintenance, ...pubData.maintenance }
+      ? mergeMaintenanceConfig(pubData.maintenance)
       : stateRef.current.maintenance;
     const latestVersion = resolvedMaintenance.releaseVersion || 'v1.0.0';
 
@@ -406,7 +436,7 @@ export function OperationsProvider({ children }: { children: React.ReactNode }) 
 
       if (data.storageMode === 'supabase' && data.maintenance) {
         const prevMaint = stateRef.current.maintenance;
-        const nextMaint: MaintenanceConfig = { ...DEFAULT_STATE.maintenance, ...data.maintenance };
+        const nextMaint: MaintenanceConfig = mergeMaintenanceConfig(data.maintenance);
         const wasBlocked = evaluateMaintenanceBlock(prevMaint, clientSessionRef.current);
         const nowBlocked = evaluateMaintenanceBlock(nextMaint, clientSessionRef.current);
 
@@ -482,7 +512,7 @@ export function OperationsProvider({ children }: { children: React.ReactNode }) 
         };
         if (msg?.type === 'maintenance_updated' && msg.maintenance) {
           const prevMaint = stateRef.current.maintenance;
-          const nextMaint: MaintenanceConfig = { ...DEFAULT_STATE.maintenance, ...msg.maintenance };
+          const nextMaint: MaintenanceConfig = mergeMaintenanceConfig(msg.maintenance);
           const wasBlocked = evaluateMaintenanceBlock(prevMaint, clientSessionRef.current);
           const nowBlocked = evaluateMaintenanceBlock(nextMaint, clientSessionRef.current);
 
@@ -612,7 +642,7 @@ export function OperationsProvider({ children }: { children: React.ReactNode }) 
             : prev.maintenanceLogs,
           shipping: data.shipping ? { ...DEFAULT_STATE.shipping, ...data.shipping } : prev.shipping,
           maintenance: data.maintenance
-            ? { ...DEFAULT_STATE.maintenance, ...data.maintenance }
+            ? mergeMaintenanceConfig(data.maintenance)
             : prev.maintenance,
           promoBanner: data.promoBanner
             ? { ...DEFAULT_STATE.promoBanner, ...data.promoBanner }
@@ -1060,13 +1090,14 @@ export function OperationsProvider({ children }: { children: React.ReactNode }) 
         nextActivatedAt = nowIso;
       }
 
-      const nextValue: MaintenanceConfig = {
+      const nextValue: MaintenanceConfig = mergeMaintenanceConfig({
         ...prev,
         ...patch,
+        modules: patch.modules ? { ...prev.modules, ...patch.modules } : prev.modules,
         releaseVersion: patch.releaseVersion ?? prev.releaseVersion ?? 'v1.0.0',
         activatedAt: nextActivatedAt,
         updatedAt: nowIso,
-      };
+      });
 
       lastAdminMutationAtRef.current = Date.now();
       setState((curr) => ({
@@ -1079,7 +1110,7 @@ export function OperationsProvider({ children }: { children: React.ReactNode }) 
         void sendPortalAction('update_maintenance', { value: nextValue }).then((res) => {
           const canonical = res?.maintenance as MaintenanceConfig | undefined;
           if (canonical) {
-            const merged = { ...DEFAULT_STATE.maintenance, ...canonical };
+            const merged = mergeMaintenanceConfig(canonical);
             setState((curr) => ({ ...curr, maintenance: merged }));
             broadcastLiveUpdate({ type: 'maintenance_updated', maintenance: merged });
           }
@@ -1098,6 +1129,25 @@ export function OperationsProvider({ children }: { children: React.ReactNode }) 
       }
     },
     [broadcastLiveUpdate, sendPortalAction]
+  );
+
+  const updateMaintenanceModule = useCallback(
+    (
+      moduleKey: MaintenanceModuleKey,
+      patch: Partial<ModuleMaintenanceItem>,
+      immediate = true
+    ) => {
+      const currentModules = stateRef.current.maintenance.modules;
+      const nextModules = {
+        ...currentModules,
+        [moduleKey]: {
+          ...currentModules[moduleKey],
+          ...patch,
+        },
+      };
+      updateMaintenance({ modules: nextModules }, immediate);
+    },
+    [updateMaintenance]
   );
 
   const bumpReleaseVersion = useCallback(
@@ -1213,6 +1263,7 @@ export function OperationsProvider({ children }: { children: React.ReactNode }) 
       maintenance: state.maintenance,
       maintenanceLogs: state.maintenanceLogs,
       updateMaintenance,
+      updateMaintenanceModule,
       bumpReleaseVersion,
       addMaintenanceLog,
       toggleMaintenanceLogStatus,
@@ -1260,6 +1311,7 @@ export function OperationsProvider({ children }: { children: React.ReactNode }) 
       updateShippingConfig,
       calculateShippingFee,
       updateMaintenance,
+      updateMaintenanceModule,
       bumpReleaseVersion,
       addMaintenanceLog,
       toggleMaintenanceLogStatus,
