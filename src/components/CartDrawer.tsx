@@ -1,7 +1,24 @@
-import { useState } from 'react';
-import { X, Plus, Minus, Trash2, ShoppingBag, CheckCircle2, Sparkles, ArrowRight, Phone } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import {
+  X,
+  Plus,
+  Minus,
+  Trash2,
+  ShoppingBag,
+  CheckCircle2,
+  Sparkles,
+  ArrowRight,
+  Phone,
+  MapPin,
+  Tag,
+  Truck,
+  Store,
+  AlertTriangle,
+} from 'lucide-react';
 import { useAtelier } from '../context/AtelierContext';
+import { useOperations } from '../context/OperationsContext';
 import { formatVND, SHOP_INFO } from '../data/cakes';
+import { buildGoogleMapsEmbedUrl } from '../data/operationsSeed';
 
 export function CartDrawer() {
   const {
@@ -16,22 +33,87 @@ export function CartDrawer() {
     showToast,
   } = useAtelier();
 
+  const {
+    shipping,
+    calculateShippingFee,
+    promotions,
+    evaluatePromo,
+    createOrder,
+    maintenance,
+  } = useOperations();
+
+  const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
   const [deliveryDate, setDeliveryDate] = useState('2026-12-20');
+  const [deliveryType, setDeliveryType] = useState<'delivery' | 'pickup'>('delivery');
+  const [deliveryAddress, setDeliveryAddress] = useState('');
+  const [selectedZoneId, setSelectedZoneId] = useState(shipping.zones[0]?.id ?? 'z1');
+  const [isExpressCold, setIsExpressCold] = useState(false);
+  const [promoCode, setPromoCode] = useState('');
   const [giftNote, setGiftNote] = useState('');
+  const [showMapPreview, setShowMapPreview] = useState(false);
   const [checkedOut, setCheckedOut] = useState(false);
   const [orderRef, setOrderRef] = useState('');
 
-  const deliveryFee = cart.length > 0 ? (cartSubtotal >= 500000 ? 0 : 25000) : 0;
-  const total = cartSubtotal + deliveryFee;
+  const activePromos = useMemo(() => promotions.filter((p) => p.active), [promotions]);
+  const selectedZone =
+    shipping.zones.find((z) => z.id === selectedZoneId) ?? shipping.zones[0];
+  const distanceKm = deliveryType === 'delivery' ? selectedZone?.maxKm ?? 3 : 0;
+
+  const promoEval = useMemo(
+    () => evaluatePromo(promoCode, cartSubtotal),
+    [evaluatePromo, promoCode, cartSubtotal]
+  );
+
+  const deliveryFee =
+    cart.length > 0 && deliveryType === 'delivery'
+      ? calculateShippingFee(distanceKm, cartSubtotal, isExpressCold, promoEval.freeShipping)
+      : 0;
+  const total = Math.max(0, cartSubtotal - promoEval.discount + deliveryFee);
+
+  const ordersPaused = maintenance.enabled && maintenance.mode === 'orders_only';
 
   const handleCheckout = (e: React.FormEvent) => {
     e.preventDefault();
-    const ref = `CACAO-${Math.floor(100000 + Math.random() * 900000)}`;
-    setOrderRef(ref);
+    if (ordersPaused || cart.length === 0) return;
+
+    const created = createOrder({
+      deliveryDate,
+      deliverySlot: deliveryType === 'delivery' ? 'Giao theo hẹn xác nhận' : 'Nhận trực tiếp tại tiệm',
+      channel: 'online',
+      paymentMethod: 'cash',
+      paid: false,
+      customerName: customerName.trim() || 'Khách Đặt Online',
+      customerPhone: customerPhone.trim(),
+      deliveryType,
+      deliveryAddress:
+        deliveryType === 'delivery'
+          ? deliveryAddress.trim() || 'Tiệm sẽ gọi xác nhận địa chỉ chi tiết'
+          : 'Khách ghé nhận tại Tiệm Bánh CACAO',
+      distanceKm,
+      isExpressCold: deliveryType === 'delivery' ? isExpressCold : false,
+      items: cart.map((item) => ({
+        productId: item.productId,
+        name: item.name,
+        sizeLabel: item.sizeLabel,
+        price: item.price,
+        quantity: item.quantity,
+        inscription: item.inscription,
+        image: item.image,
+      })),
+      subtotal: cartSubtotal,
+      discount: promoEval.discount,
+      promoCode: promoEval.valid ? promoEval.rule?.code : undefined,
+      shippingFee: deliveryFee,
+      total,
+      note: giftNote.trim() || undefined,
+    });
+
+    setOrderRef(created.id);
     setCheckedOut(true);
     clearCart();
-    showToast('Đặt bánh thành công!', `Mã đơn ${ref} · Tiệm sẽ gọi xác nhận ngay`);
+    setPromoCode('');
+    showToast('Đặt bánh thành công!', `Mã đơn ${created.id} · Đã chuyển ngay đến bếp CACAO`);
   };
 
   const handleClose = () => {
@@ -66,7 +148,7 @@ export function CartDrawer() {
                 Giỏ Hàng CACAO
               </h2>
               <p className="text-[10px] tracking-[0.12em] text-white/50">
-                Miễn phí giao hàng cho đơn từ 500.000đ
+                Freeship tiêu chuẩn cho đơn từ {formatVND(shipping.freeShipThreshold)}
               </p>
             </div>
           </div>
@@ -93,7 +175,7 @@ export function CartDrawer() {
             </h3>
             <p className="mt-3 text-sm leading-relaxed text-white/70">
               Mã đơn hàng <span className="font-mono text-[#E6CFA3]">{orderRef}</span> cho ngày giao{' '}
-              <span className="text-white">{deliveryDate}</span> đã được ghi nhận. Tiệm Bánh CACAO sẽ liên hệ qua số điện thoại để xác nhận chi tiết bánh và khung giờ giao.
+              <span className="text-white">{deliveryDate}</span> đã được chuyển thẳng đến quầy nhân viên. Tiệm sẽ gọi xác nhận trong vài phút!
             </p>
             <a
               href={SHOP_INFO.hotlineHref}
@@ -119,7 +201,7 @@ export function CartDrawer() {
               Giỏ Hàng Của Bạn Đang Trống
             </h3>
             <p className="mt-2 text-xs leading-relaxed text-white/60">
-              Khám phá bộ sưu tập bánh kem, mousse, bánh mỳ nướng tươi hoặc tự thiết kế chiếc bánh 3D của riêng bạn.
+              Khám phá bộ sưu tập bánh kem, mousse, bánh mỳ nướng tươi hoặc tự thiết kế chiếc bánh 3D của riêng bạn — không cần đăng nhập vẫn đặt được ngay!
             </p>
             <button
               type="button"
@@ -135,21 +217,33 @@ export function CartDrawer() {
           </div>
         ) : (
           <form onSubmit={handleCheckout} className="flex flex-1 flex-col overflow-hidden">
-            <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
+            <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4 sm:px-6 sm:py-5">
+              {ordersPaused && (
+                <div className="flex items-start gap-2.5 border border-amber-400/45 bg-amber-500/12 p-3 text-xs text-amber-200">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                  <div>
+                    <p className="font-semibold">Tiệm đang tạm bảo trì nhận đơn online</p>
+                    <p className="mt-0.5 text-[11px] text-amber-100/80">
+                      {maintenance.message} (Dự kiến mở lại: {maintenance.expectedResume})
+                    </p>
+                  </div>
+                </div>
+              )}
+
               {cart.map((item) => (
                 <div
                   key={item.cartItemId}
-                  className="flex gap-4 border-b border-white/10 pb-4"
+                  className="flex gap-3.5 border-b border-white/10 pb-4"
                 >
                   <img
                     src={item.image}
                     alt={item.name}
-                    className="h-24 w-20 shrink-0 rounded-sm object-cover ring-1 ring-white/10"
+                    className="h-20 w-18 shrink-0 rounded-sm object-cover ring-1 ring-white/10 sm:h-24 sm:w-20"
                   />
-                  <div className="flex flex-1 flex-col justify-between">
+                  <div className="flex min-w-0 flex-1 flex-col justify-between">
                     <div>
                       <div className="flex items-start justify-between gap-2">
-                        <h4 className="font-serif text-lg leading-tight text-[#F7F3EC]">
+                        <h4 className="truncate font-serif text-lg leading-tight text-[#F7F3EC]">
                           {item.name}
                         </h4>
                         <button
@@ -169,7 +263,7 @@ export function CartDrawer() {
                       )}
                     </div>
 
-                    <div className="mt-3 flex items-center justify-between">
+                    <div className="mt-2.5 flex items-center justify-between">
                       <div className="inline-flex items-center border border-white/15">
                         <button
                           type="button"
@@ -199,20 +293,129 @@ export function CartDrawer() {
                 </div>
               ))}
 
-              <div className="space-y-3 pt-2">
-                <div>
-                  <label className="block text-[10px] tracking-[0.18em] text-white/55 uppercase">
-                    Số Điện Thoại Liên Hệ *
-                  </label>
-                  <input
-                    type="tel"
-                    required
-                    value={customerPhone}
-                    onChange={(e) => setCustomerPhone(e.target.value)}
-                    placeholder="Nhập SĐT để tiệm xác nhận đơn..."
-                    className="mt-1.5 w-full border border-white/15 bg-white/[0.04] px-3 py-2 text-base text-white placeholder:text-white/30 focus:border-[#C8A464] focus:outline-none md:text-xs"
-                  />
+              {/* Delivery vs Pickup */}
+              <div className="grid grid-cols-2 gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setDeliveryType('delivery')}
+                  className={`flex items-center justify-center gap-1.5 border py-2.5 text-[10px] font-semibold tracking-[0.12em] uppercase cursor-pointer ${
+                    deliveryType === 'delivery'
+                      ? 'border-[#C8A464] bg-[#C8A464]/16 text-[#E6CFA3]'
+                      : 'border-white/12 text-white/60'
+                  }`}
+                >
+                  <Truck className="h-3.5 w-3.5" />
+                  Giao Tận Nơi
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDeliveryType('pickup')}
+                  className={`flex items-center justify-center gap-1.5 border py-2.5 text-[10px] font-semibold tracking-[0.12em] uppercase cursor-pointer ${
+                    deliveryType === 'pickup'
+                      ? 'border-[#C8A464] bg-[#C8A464]/16 text-[#E6CFA3]'
+                      : 'border-white/12 text-white/60'
+                  }`}
+                >
+                  <Store className="h-3.5 w-3.5" />
+                  Nhận Tại Tiệm
+                </button>
+              </div>
+
+              <div className="space-y-3">
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="block text-[10px] tracking-[0.16em] text-white/55 uppercase">
+                      Tên Người Nhận
+                    </label>
+                    <input
+                      type="text"
+                      value={customerName}
+                      onChange={(e) => setCustomerName(e.target.value)}
+                      placeholder="VD: Minh Anh"
+                      className="mt-1.5 w-full border border-white/15 bg-white/[0.04] px-3 py-2 text-base text-white placeholder:text-white/30 focus:border-[#C8A464] focus:outline-none md:text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] tracking-[0.16em] text-white/55 uppercase">
+                      SĐT Liên Hệ *
+                    </label>
+                    <input
+                      type="tel"
+                      required
+                      value={customerPhone}
+                      onChange={(e) => setCustomerPhone(e.target.value)}
+                      placeholder="09xx xxx xxx"
+                      className="mt-1.5 w-full border border-white/15 bg-white/[0.04] px-3 py-2 text-base text-white placeholder:text-white/30 focus:border-[#C8A464] focus:outline-none md:text-xs"
+                    />
+                  </div>
                 </div>
+
+                {deliveryType === 'delivery' && (
+                  <div className="space-y-2.5 border border-[#C8A464]/25 bg-white/[0.02] p-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <label className="flex items-center gap-1 text-[10px] tracking-[0.16em] text-[#E6CFA3] uppercase">
+                        <MapPin className="h-3 w-3 text-[#C8A464]" />
+                        Địa Chỉ Giao Bánh *
+                      </label>
+                      {deliveryAddress.trim().length > 4 && (
+                        <button
+                          type="button"
+                          onClick={() => setShowMapPreview((v) => !v)}
+                          className="text-[10px] text-[#C8A464] underline cursor-pointer"
+                        >
+                          {showMapPreview ? 'Ẩn Maps' : 'Ghim Google Maps'}
+                        </button>
+                      )}
+                    </div>
+                    <input
+                      type="text"
+                      required
+                      value={deliveryAddress}
+                      onChange={(e) => setDeliveryAddress(e.target.value)}
+                      placeholder="Số nhà, đường, phường, quận..."
+                      className="w-full border border-white/15 bg-black/30 px-3 py-2 text-base text-white placeholder:text-white/30 focus:border-[#C8A464] focus:outline-none md:text-xs"
+                    />
+
+                    <div>
+                      <label className="block text-[9px] tracking-[0.14em] text-white/50 uppercase">
+                        Khu Vực Giao Hàng (Ước Tính Phí Ship)
+                      </label>
+                      <select
+                        value={selectedZoneId}
+                        onChange={(e) => setSelectedZoneId(e.target.value)}
+                        className="mt-1 w-full border border-white/15 bg-[#0E111D] px-3 py-2 text-base text-white focus:border-[#C8A464] focus:outline-none md:text-xs"
+                      >
+                        {shipping.zones.map((z) => (
+                          <option key={z.id} value={z.id}>
+                            {z.label} — {formatVND(z.fee)} ({z.eta})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <label className="flex items-center gap-2 text-[11px] text-white/80 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={isExpressCold}
+                        onChange={(e) => setIsExpressCold(e.target.checked)}
+                        className="h-4 w-4 accent-[#9E1B32]"
+                      />
+                      <span>
+                        Giao hỏa tốc thùng giữ lạnh (+{formatVND(shipping.expressColdSurcharge)})
+                      </span>
+                    </label>
+
+                    {showMapPreview && deliveryAddress.trim() && (
+                      <iframe
+                        title="Xác nhận vị trí giao bánh Google Maps"
+                        src={buildGoogleMapsEmbedUrl(deliveryAddress)}
+                        className="h-36 w-full border border-white/15"
+                        loading="lazy"
+                      />
+                    )}
+                  </div>
+                )}
+
                 <div>
                   <label className="block text-[10px] tracking-[0.18em] text-white/55 uppercase">
                     Ngày Nhận Bánh Mong Muốn
@@ -224,9 +427,52 @@ export function CartDrawer() {
                     className="mt-1.5 w-full border border-white/15 bg-white/[0.04] px-3 py-2 text-base text-white focus:border-[#C8A464] focus:outline-none md:text-xs"
                   />
                 </div>
+
+                {/* Promo Code Input + Active Chips from Admin */}
+                <div>
+                  <label className="flex items-center gap-1 text-[10px] tracking-[0.18em] text-white/55 uppercase">
+                    <Tag className="h-3 w-3 text-[#C8A464]" />
+                    Mã Ưu Đãi / Khuyến Mãi
+                  </label>
+                  <input
+                    type="text"
+                    value={promoCode}
+                    onChange={(e) => setPromoCode(e.target.value.toUpperCase())}
+                    placeholder="Nhập mã (VD: CACAO15, FREESHIP)..."
+                    className="mt-1.5 w-full border border-white/15 bg-white/[0.04] px-3 py-2 font-mono text-base text-[#E6CFA3] uppercase placeholder:font-sans placeholder:text-white/30 focus:border-[#C8A464] focus:outline-none md:text-xs"
+                  />
+                  {activePromos.length > 0 && (
+                    <div className="mt-1.5 flex flex-wrap gap-1.5">
+                      {activePromos.map((p) => (
+                        <button
+                          key={p.id}
+                          type="button"
+                          onClick={() => setPromoCode(p.code)}
+                          className={`border px-2 py-0.5 font-mono text-[9px] transition-colors cursor-pointer ${
+                            promoCode === p.code
+                              ? 'border-[#E6CFA3] bg-[#C8A464]/20 text-[#FFF8EE]'
+                              : 'border-[#C8A464]/35 text-[#E6CFA3]/80 hover:border-[#E6CFA3]'
+                          }`}
+                        >
+                          {p.code}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  {promoCode && promoEval.message && (
+                    <p
+                      className={`mt-1 text-[11px] ${
+                        promoEval.valid ? 'text-emerald-300' : 'text-amber-300'
+                      }`}
+                    >
+                      {promoEval.message}
+                    </p>
+                  )}
+                </div>
+
                 <div>
                   <label className="block text-[10px] tracking-[0.18em] text-white/55 uppercase">
-                    Thiệp Chúc & Ghi Chú Giao Hàng (Miễn Phí)
+                    Thiệp Chúc &amp; Ghi Chú Giao Hàng (Miễn Phí)
                   </label>
                   <input
                     type="text"
@@ -240,23 +486,31 @@ export function CartDrawer() {
             </div>
 
             <div
-              className="border-t border-white/10 bg-[#060811] px-6 py-5"
-              style={{ paddingBottom: 'max(1.25rem, env(safe-area-inset-bottom))' }}
+              className="border-t border-white/10 bg-[#060811] px-5 py-4 sm:px-6 sm:py-5"
+              style={{ paddingBottom: 'max(1.1rem, env(safe-area-inset-bottom))' }}
             >
-              <div className="space-y-2 text-xs text-white/65">
+              <div className="space-y-1.5 text-xs text-white/65">
                 <div className="flex justify-between">
                   <span>Tạm tính</span>
                   <span className="text-white">{formatVND(cartSubtotal)}</span>
                 </div>
+                {promoEval.discount > 0 && (
+                  <div className="flex justify-between text-emerald-300">
+                    <span>Ưu đãi ({promoEval.rule?.code})</span>
+                    <span>-{formatVND(promoEval.discount)}</span>
+                  </div>
+                )}
                 <div className="flex justify-between">
-                  <span>Phí giao bánh tận tay</span>
+                  <span>
+                    {deliveryType === 'pickup' ? 'Nhận tại tiệm' : 'Phí giao bánh tận tay'}
+                  </span>
                   <span className="text-white">
                     {deliveryFee === 0 ? 'Miễn phí' : formatVND(deliveryFee)}
                   </span>
                 </div>
-                <div className="flex justify-between border-t border-white/10 pt-2.5 text-sm font-medium text-[#F7F3EC]">
-                  <span>Tổng thanh toán</span>
-                  <span className="font-serif text-xl text-[#E6CFA3]">
+                <div className="flex items-baseline justify-between border-t border-white/10 pt-2.5 text-sm">
+                  <span className="tracking-[0.14em] uppercase">Tổng Thanh Toán</span>
+                  <span className="font-serif text-2xl text-[#E6CFA3]">
                     {formatVND(total)}
                   </span>
                 </div>
@@ -264,10 +518,11 @@ export function CartDrawer() {
 
               <button
                 type="submit"
-                className="btn-sheen mt-4 flex w-full items-center justify-center gap-2.5 bg-[#9E1B32] py-3.5 text-[11px] font-medium tracking-[0.2em] text-[#F7F3EC] uppercase transition-colors hover:bg-[#b5223c] cursor-pointer"
+                disabled={ordersPaused}
+                className="btn-sheen mt-4 flex w-full items-center justify-center gap-2.5 bg-[#9E1B32] py-3.5 text-[11px] font-medium tracking-[0.2em] text-[#F7F3EC] uppercase transition-colors hover:bg-[#b5223c] disabled:opacity-45 cursor-pointer"
               >
-                Xác Nhận Đặt Bánh
-                <ArrowRight className="h-3.5 w-3.5" />
+                {ordersPaused ? 'Đang Tạm Bảo Trì Nhận Đơn' : 'Xác Nhận Đặt Bánh'}
+                <ArrowRight className="h-4 w-4" strokeWidth={1.6} />
               </button>
             </div>
           </form>

@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { ArrowUpRight, Plus, Star } from 'lucide-react';
-import { SIGNATURE_CAKES, formatVND, type CakeProduct } from '../../data/cakes';
+import { formatVND, type CakeProduct } from '../../data/cakes';
+import { useOperations } from '../../context/OperationsContext';
 import { useAtelier } from '../../context/AtelierContext';
 import { useSmoothScroll } from '../../context/SmoothScrollContext';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
@@ -219,12 +220,13 @@ export function SignatureCollection() {
   const didMountRef = useRef(false);
   const reducedMotion = useReducedMotion();
   const { refreshScrollTriggers } = useSmoothScroll();
+  const { signatureCakes, promoBanner } = useOperations();
   const [activeCategory, setActiveCategory] = useState<(typeof CATEGORIES)[number]>('Tất Cả');
 
   const filtered = useMemo(() => {
-    if (activeCategory === 'Tất Cả') return SIGNATURE_CAKES;
-    return SIGNATURE_CAKES.filter((c) => c.category === activeCategory);
-  }, [activeCategory]);
+    if (activeCategory === 'Tất Cả') return signatureCakes;
+    return signatureCakes.filter((c) => c.category === activeCategory);
+  }, [activeCategory, signatureCakes]);
 
   useScrollChoreography(sectionRef);
 
@@ -299,6 +301,21 @@ export function SignatureCollection() {
             Tất cả mẫu bánh sinh nhật, tiramisu ruy băng đỏ, mousse trái cây tươi và bánh tạo hình thôi nôi đều được làm mới theo đơn mỗi ngày ngay tại bếp Tiệm Bánh CACAO.
           </p>
         </div>
+
+        {/* Dải ưu đãi đồng bộ trực tiếp từ Admin (chỉ hiện khi Admin bật) */}
+        {promoBanner.enabled && (
+          <div
+            data-scroll-text
+            className="mt-6 flex flex-wrap items-center justify-between gap-2 border border-[#C8A464]/35 bg-gradient-to-r from-[#9E1B32]/25 via-[#C8A464]/10 to-transparent px-4 py-2.5 text-xs text-[#F7F3EC]"
+          >
+            <span className="text-[#F7F3EC]/90">{promoBanner.text}</span>
+            {promoBanner.code && (
+              <span className="shrink-0 border border-[#E6CFA3]/55 bg-[#060811]/70 px-2.5 py-0.5 font-mono text-[10px] font-semibold tracking-[0.14em] text-[#E6CFA3]">
+                MÃ: {promoBanner.code}
+              </span>
+            )}
+          </div>
+        )}
 
         {/* Bộ lọc trượt ngang 1 hàng mượt trên mobile */}
         <div
@@ -378,6 +395,20 @@ export function SignatureCollection() {
                   </div>
                 </div>
               </div>
+              {/* Các mẫu bánh mới được nhân viên thêm từ Cổng Staff */}
+              {filtered.length > 9 && (
+                <div data-scroll-stagger-group className="grid gap-8 md:grid-cols-2 lg:grid-cols-3">
+                  {filtered.slice(9).map((cake, extraIdx) => (
+                    <div key={cake.id} data-scroll-stagger-item>
+                      <EditorialCakeCard
+                        cake={cake}
+                        indexNumber={10 + extraIdx}
+                        layoutVariant="standard"
+                      />
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           ) : (
             <div data-scroll-stagger-group className="mt-12 grid gap-8 md:grid-cols-2 lg:grid-cols-3">

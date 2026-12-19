@@ -1,4 +1,6 @@
-import { useCallback, useState } from 'react';
+import { Suspense, lazy, useCallback, useState } from 'react';
+import { RouteProvider, useAppRoute } from './context/RouteContext';
+import { OperationsProvider, useOperations } from './context/OperationsContext';
 import { AtelierProvider } from './context/AtelierContext';
 import { SmoothScrollProvider } from './context/SmoothScrollContext';
 import { Preloader } from './components/Preloader';
@@ -22,13 +24,33 @@ import { BrandStorytelling } from './components/Sections/BrandStorytelling';
 import { Testimonials } from './components/Sections/Testimonials';
 import { FinalCTA } from './components/Sections/FinalCTA';
 import { Footer } from './components/Sections/Footer';
+import { PortalLoginGate } from './components/Portal/PortalLoginGate';
+import { MaintenanceScreen } from './components/Portal/MaintenanceScreen';
 
-export function App() {
+// Lazy-loaded internal dashboards so public visitors download 0 bytes of admin/staff bundles
+const AdminDashboard = lazy(() => import('./components/Portal/AdminDashboard'));
+const StaffDashboard = lazy(() => import('./components/Portal/StaffDashboard'));
+
+function PortalLoadingFallback() {
+  return (
+    <div className="flex min-h-screen flex-col items-center justify-center bg-[#060811] text-[#E6CFA3]">
+      <span className="h-10 w-10 animate-spin rounded-full border-2 border-[#C8A464]/30 border-t-[#E6CFA3]" />
+      <p className="mt-4 text-[10px] tracking-[0.24em] uppercase">Đang tải không gian nội bộ...</p>
+    </div>
+  );
+}
+
+function StorefrontExperience() {
+  const { maintenance } = useOperations();
   const [heroReady, setHeroReady] = useState(false);
 
   const handlePreloaderDone = useCallback(() => {
     setHeroReady(true);
   }, []);
+
+  if (maintenance.enabled && maintenance.mode === 'full_site') {
+    return <MaintenanceScreen />;
+  }
 
   return (
     <AtelierProvider>
@@ -61,6 +83,45 @@ export function App() {
         <MobileBottomDock />
       </SmoothScrollProvider>
     </AtelierProvider>
+  );
+}
+
+function AppRouterShell() {
+  const { route } = useAppRoute();
+  const { portalUser } = useOperations();
+
+  if (route === 'admin') {
+    if (portalUser?.role !== 'admin') {
+      return <PortalLoginGate requiredRole="admin" />;
+    }
+    return (
+      <Suspense fallback={<PortalLoadingFallback />}>
+        <AdminDashboard />
+      </Suspense>
+    );
+  }
+
+  if (route === 'staff') {
+    if (!portalUser) {
+      return <PortalLoginGate requiredRole="staff" />;
+    }
+    return (
+      <Suspense fallback={<PortalLoadingFallback />}>
+        <StaffDashboard />
+      </Suspense>
+    );
+  }
+
+  return <StorefrontExperience />;
+}
+
+export function App() {
+  return (
+    <RouteProvider>
+      <OperationsProvider>
+        <AppRouterShell />
+      </OperationsProvider>
+    </RouteProvider>
   );
 }
 

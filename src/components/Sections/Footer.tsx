@@ -3,12 +3,14 @@ import { ArrowRight, ArrowUp, Check, Instagram, MapPin, Phone, Mail, Clock } fro
 import { useAtelier } from '../../context/AtelierContext';
 import { useSmoothScroll } from '../../context/SmoothScrollContext';
 import { useScrollChoreography } from '../../hooks/useScrollChoreography';
+import { useAppRoute } from '../../context/RouteContext';
 import { SHOP_INFO } from '../../data/cakes';
 
 export function Footer() {
   const footerRef = useRef<HTMLElement>(null);
   const { setActivePolicy, openCustomizer, showToast } = useAtelier();
   const { scrollTo: smoothScrollTo } = useSmoothScroll();
+  const { navigate } = useAppRoute();
   const [email, setEmail] = useState('');
   const [subscribed, setSubscribed] = useState(false);
 
@@ -234,6 +236,34 @@ export function Footer() {
               Lên Đầu Trang
               <ArrowUp className="h-3 w-3" />
             </button>
+          </div>
+        </div>
+
+        {/* Lối vào kín đáo dành riêng cho Nội Bộ (Tách biệt hoàn toàn với trải nghiệm khách hàng) */}
+        <div className="mt-5 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 border-t border-white/[0.06] pt-4 text-[10px] tracking-[0.14em] text-white/30 uppercase sm:justify-between">
+          <span>Cổng Vận Hành Nội Bộ Tiệm Bánh CACAO</span>
+          <div className="flex items-center gap-4">
+            <a
+              href="/staff"
+              onClick={(e) => {
+                e.preventDefault();
+                navigate('/staff');
+              }}
+              className="transition-colors hover:text-[#E6CFA3]"
+            >
+              Cổng Nhân Viên (/staff)
+            </a>
+            <span className="text-white/15">·</span>
+            <a
+              href="/admin"
+              onClick={(e) => {
+                e.preventDefault();
+                navigate('/admin');
+              }}
+              className="transition-colors hover:text-[#E6CFA3]"
+            >
+              Quản Trị Admin (/admin)
+            </a>
           </div>
         </div>
       </div>

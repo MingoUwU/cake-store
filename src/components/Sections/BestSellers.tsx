@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Star, ArrowLeft, ArrowRight, Eye, ShoppingBag, Award } from 'lucide-react';
-import { ALL_PRODUCTS, formatVND } from '../../data/cakes';
+import { formatVND } from '../../data/cakes';
+import { useOperations } from '../../context/OperationsContext';
 import { useAtelier } from '../../context/AtelierContext';
 import { useScrollChoreography } from '../../hooks/useScrollChoreography';
 import { EditorialBackdrop } from '../Decor/EditorialBackdrop';
@@ -8,12 +9,13 @@ import { EditorialBackdrop } from '../Decor/EditorialBackdrop';
 export function BestSellers() {
   const sectionRef = useRef<HTMLElement>(null);
   const { openCakeDetail, addToCart, setCursorLabel } = useAtelier();
+  const { products } = useOperations();
   const trackRef = useRef<HTMLDivElement>(null);
   const [scrollRatio, setScrollRatio] = useState(0);
 
   useScrollChoreography(sectionRef);
 
-  const bestSellers = ALL_PRODUCTS.filter((c) => c.bestseller);
+  const bestSellers = products.filter((c) => c.bestseller);
 
   useEffect(() => {
     const el = trackRef.current;

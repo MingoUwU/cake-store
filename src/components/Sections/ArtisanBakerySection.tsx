@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { Flame, Eye, ShoppingBag, Star, Clock, Sparkles, ArrowUpRight } from 'lucide-react';
-import { ARTISAN_BAKERY_ITEMS, formatVND, type BakeryCategory } from '../../data/cakes';
+import { formatVND, type BakeryCategory } from '../../data/cakes';
+import { useOperations } from '../../context/OperationsContext';
 import { useAtelier } from '../../context/AtelierContext';
 import { useSmoothScroll } from '../../context/SmoothScrollContext';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
@@ -38,13 +39,14 @@ export function ArtisanBakerySection() {
   const didMountRef = useRef(false);
   const reducedMotion = useReducedMotion();
   const { openCakeDetail, addToCart, setCursorLabel } = useAtelier();
+  const { bakeryItems } = useOperations();
   const { refreshScrollTriggers } = useSmoothScroll();
   const [activeTab, setActiveTab] = useState<'Tất Cả' | BakeryCategory>('Tất Cả');
 
   const items = useMemo(() => {
-    if (activeTab === 'Tất Cả') return ARTISAN_BAKERY_ITEMS;
-    return ARTISAN_BAKERY_ITEMS.filter((item) => item.category === activeTab);
-  }, [activeTab]);
+    if (activeTab === 'Tất Cả') return bakeryItems;
+    return bakeryItems.filter((item) => item.category === activeTab);
+  }, [activeTab, bakeryItems]);
 
   useScrollChoreography(sectionRef);
 
