@@ -10,20 +10,52 @@ import {
   mapPromotionFromDb,
 } from './_lib/supabaseServer.js';
 
-export async function GET(): Promise<Response> {
+export async function GET(request: Request): Promise<Response> {
   const start = Date.now();
+  const serverTime = new Date().toISOString();
   const storageMode = getStorageMode();
   const supabase = getSupabaseAdmin();
+  const url = new URL(request.url);
+  const isLite = url.searchParams.get('lite') === '1';
 
   if (!supabase) {
-    metric('storefront.bootstrap', 1, { storage: 'local_fallback', outcome: 'ok' });
+    if (!isLite) {
+      metric('storefront.bootstrap', 1, { storage: 'local_fallback', outcome: 'ok' });
+    }
     return jsonResponse({
       storageMode,
       configured: false,
+      serverTime,
     });
   }
 
   try {
+    // Ultra-fast real-time status poll (only queries maintenance + promo_banner settings by PK)
+    if (isLite) {
+      const { data, error } = await supabase
+        .from('cacao_settings')
+        .select('key, value, updated_at')
+        .in('key', ['maintenance', 'promo_banner']);
+
+      if (error) {
+        console.error('[/api/public?lite=1 GET] Supabase error:', error.message);
+        return jsonResponse({ storageMode: 'local_fallback', configured: true, serverTime });
+      }
+
+      const settingsMap: Record<string, unknown> = {};
+      for (const row of data ?? []) {
+        settingsMap[String(row.key)] = row.value;
+      }
+
+      return jsonResponse({
+        storageMode: 'supabase',
+        configured: true,
+        serverTime,
+        maintenance: settingsMap.maintenance ?? null,
+        promoBanner: settingsMap.promo_banner ?? null,
+      });
+    }
+
     const [settingsRes, promosRes, overridesRes, customProductsRes] = await Promise.all([
       supabase
         .from('cacao_settings')
@@ -31,7 +63,9 @@ export async function GET(): Promise<Response> {
         .in('key', ['shipping', 'maintenance', 'promo_banner']),
       supabase
         .from('cacao_promotions')
-        .select('id, code, title, description, type, value, min_order, max_discount, active, used_count, usage_limit, expires_at')
+        .select(
+          'id, code, title, description, type, value, min_order, max_discount, active, used_count, usage_limit, expires_at'
+        )
         .eq('active', true)
         .order('created_at', { ascending: false }),
       supabase
@@ -51,6 +85,7 @@ export async function GET(): Promise<Response> {
       return jsonResponse({
         storageMode: 'local_fallback',
         configured: true,
+        serverTime,
         warning: 'Chưa chạy SQL khởi tạo bảng trên Supabase hoặc kết nối bị gián đoạn.',
       });
     }
@@ -67,6 +102,7 @@ export async function GET(): Promise<Response> {
     return jsonResponse({
       storageMode: 'supabase',
       configured: true,
+      serverTime,
       shipping: settingsMap.shipping ?? null,
       maintenance: settingsMap.maintenance ?? null,
       promoBanner: settingsMap.promo_banner ?? null,
@@ -91,6 +127,8 @@ export async function POST(request: Request): Promise<Response> {
     const body = (await request.json()) as Record<string, unknown>;
     const customerPhone = String(body.customerPhone ?? '').trim();
     const items = Array.isArray(body.items) ? body.items : [];
+    const sessionEnteredAt =
+      typeof body.sessionEnteredAt === 'string' ? body.sessionEnteredAt : null;
 
     if (!customerPhone || items.length === 0) {
       metric('orders.created', 1, { channel: 'online', outcome: 'invalid_input' });
@@ -121,20 +159,36 @@ export async function POST(request: Request): Promise<Response> {
       });
     }
 
-    // Enforce server-side maintenance lock if orders are paused
+    // Enforce server-side maintenance lock (graceful_drain allows pre-existing old-version sessions!)
     const { data: maintRow } = await supabase
       .from('cacao_settings')
       .select('value')
       .eq('key', 'maintenance')
       .maybeSingle();
 
-    const maint = (maintRow?.value ?? null) as { enabled?: boolean; mode?: string } | null;
+    const maint = (maintRow?.value ?? null) as {
+      enabled?: boolean;
+      mode?: string;
+      activatedAt?: string | null;
+    } | null;
+
     if (maint?.enabled) {
-      metric('orders.created', 1, { channel: 'online', outcome: 'maintenance_blocked' });
-      return jsonResponse(
-        { error: 'Tiệm đang tạm bảo trì nhận đơn online. Vui lòng liên hệ hotline!' },
-        503
-      );
+      let allowLegacyDrainOrder = false;
+      if (maint.mode === 'graceful_drain' && maint.activatedAt && sessionEnteredAt) {
+        const enteredMs = Date.parse(sessionEnteredAt);
+        const activatedMs = Date.parse(maint.activatedAt);
+        if (Number.isFinite(enteredMs) && Number.isFinite(activatedMs) && enteredMs < activatedMs) {
+          allowLegacyDrainOrder = true;
+        }
+      }
+
+      if (!allowLegacyDrainOrder) {
+        metric('orders.created', 1, { channel: 'online', outcome: 'maintenance_blocked' });
+        return jsonResponse(
+          { error: 'Tiệm đang tạm bảo trì nhận đơn online. Vui lòng liên hệ hotline!' },
+          503
+        );
+      }
     }
 
     const dbRow = mapOrderToDb(normalizedOrder);

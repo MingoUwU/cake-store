@@ -36,6 +36,12 @@ export type LiveCakeProduct = CakeProduct & {
 
 export type StorageMode = 'supabase' | 'local_fallback';
 
+export interface ClientSessionPin {
+  enteredAt: string;
+  pinnedVersion: string;
+  memberLabel?: string;
+}
+
 interface PersistedOperationsState {
   orders: StoreOrder[];
   ingredients: IngredientPurchase[];
@@ -51,6 +57,9 @@ interface PersistedOperationsState {
 }
 
 const STORAGE_KEY = 'cacao_atelier_ops_v2';
+const CLIENT_SESSION_KEY = 'cacao_client_session_v1';
+const BROADCAST_CHANNEL_NAME = 'cacao_live_sync_v1';
+const REALTIME_POLL_MS = 3000;
 
 const DEFAULT_STATE: PersistedOperationsState = {
   orders: INITIAL_ORDERS,
@@ -84,6 +93,61 @@ function loadLocalFallbackState(): PersistedOperationsState {
   }
 }
 
+function readClientSession(): ClientSessionPin | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.sessionStorage.getItem(CLIENT_SESSION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<ClientSessionPin>;
+    if (!parsed.enteredAt || !parsed.pinnedVersion) return null;
+    return {
+      enteredAt: parsed.enteredAt,
+      pinnedVersion: parsed.pinnedVersion,
+      memberLabel: parsed.memberLabel,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeClientSession(pin: ClientSessionPin) {
+  if (typeof window === 'undefined') return;
+  try {
+    window.sessionStorage.setItem(CLIENT_SESSION_KEY, JSON.stringify(pin));
+  } catch {
+    // Ignore storage restriction
+  }
+}
+
+export function incrementSemverTag(current: string): string {
+  const clean = (current || 'v1.0.0').trim();
+  const match = clean.match(/^v?(\d+)\.(\d+)\.(\d+)$/i);
+  if (!match) return `${clean}.1`;
+  const major = Number(match[1]);
+  const minor = Number(match[2]) + 1;
+  return `v${major}.${minor}.0`;
+}
+
+function evaluateMaintenanceBlock(
+  maintenance: MaintenanceConfig,
+  session: ClientSessionPin | null
+): boolean {
+  if (!maintenance.enabled) return false;
+  if (maintenance.mode === 'full_site') return true;
+  if (maintenance.mode === 'orders_only') return false;
+
+  // graceful_drain: visitors who entered BEFORE activatedAt keep using old version uninterrupted
+  if (maintenance.mode === 'graceful_drain') {
+    if (!maintenance.activatedAt || !session?.enteredAt) return true;
+    const enteredMs = Date.parse(session.enteredAt);
+    const activatedMs = Date.parse(maintenance.activatedAt);
+    if (!Number.isFinite(enteredMs) || !Number.isFinite(activatedMs)) return true;
+    return enteredMs >= activatedMs;
+  }
+
+  return false;
+}
+
 interface PromoEvaluation {
   valid: boolean;
   discount: number;
@@ -93,12 +157,26 @@ interface PromoEvaluation {
 }
 
 interface OperationsContextValue {
-  // Storage & Sync Status (Server-Side Supabase BFF)
+  // Storage & Real-Time Sync Status
   storageMode: StorageMode;
   authChecking: boolean;
+  publicReady: boolean;
   syncing: boolean;
   syncWarning: string | null;
+  lastLiveSyncAt: string | null;
   refreshPortalData: () => Promise<void>;
+  checkLiveStatusNow: () => Promise<void>;
+
+  // Customer Version Pinning & Graceful Drain State
+  clientSession: ClientSessionPin | null;
+  ensureCustomerSessionPinned: () => void;
+  isBlockedByMaintenance: boolean;
+  isOnLegacySession: boolean;
+  syncClientVersionOnLogin: (memberLabel?: string) => Promise<{
+    updated: boolean;
+    enteredMaintenance: boolean;
+    version: string;
+  }>;
 
   // Dedicated Internal Auth (Server-verified HttpOnly Cookie, 0 passwords in client JS)
   portalUser: PortalUser | null;
@@ -172,7 +250,8 @@ interface OperationsContextValue {
 
   maintenance: MaintenanceConfig;
   maintenanceLogs: MaintenanceLog[];
-  updateMaintenance: (patch: Partial<MaintenanceConfig>) => void;
+  updateMaintenance: (patch: Partial<MaintenanceConfig>, immediate?: boolean) => void;
+  bumpReleaseVersion: (nextVersion?: string) => string;
   addMaintenanceLog: (entry: Omit<MaintenanceLog, 'id'>) => void;
   toggleMaintenanceLogStatus: (id: string) => void;
 
@@ -190,15 +269,23 @@ export function OperationsProvider({ children }: { children: React.ReactNode }) 
   const [portalUser, setPortalUser] = useState<PortalUser | null>(null);
   const [storageMode, setStorageMode] = useState<StorageMode>('local_fallback');
   const [authChecking, setAuthChecking] = useState(true);
+  const [publicReady, setPublicReady] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [syncWarning, setSyncWarning] = useState<string | null>(null);
+  const [lastLiveSyncAt, setLastLiveSyncAt] = useState<string | null>(null);
+  const [clientSession, setClientSession] = useState<ClientSessionPin | null>(readClientSession);
 
   const stateRef = useRef(state);
   stateRef.current = state;
   const storageModeRef = useRef(storageMode);
   storageModeRef.current = storageMode;
+  const clientSessionRef = useRef(clientSession);
+  clientSessionRef.current = clientSession;
+  const maintenanceDebounceRef = useRef<number | null>(null);
+  const broadcastRef = useRef<BroadcastChannel | null>(null);
+  const lastAdminMutationAtRef = useRef<number>(0);
 
-  // Persist to localStorage ONLY when operating in local_fallback (zero operational data in localStorage when Supabase is live)
+  // Persist to localStorage ONLY when operating in local_fallback
   useEffect(() => {
     if (storageMode !== 'local_fallback') return;
     try {
@@ -208,55 +295,151 @@ export function OperationsProvider({ children }: { children: React.ReactNode }) 
     }
   }, [state, storageMode]);
 
-  // Hydrate public storefront configuration + check HttpOnly portal session on mount
+  const lastServerTimeRef = useRef<string>(new Date().toISOString());
+
+  const ensureCustomerSessionPinned = useCallback(() => {
+    if (clientSessionRef.current) return;
+    const pin: ClientSessionPin = {
+      enteredAt: lastServerTimeRef.current,
+      pinnedVersion: stateRef.current.maintenance.releaseVersion || 'v1.0.0',
+    };
+    writeClientSession(pin);
+    setClientSession(pin);
+    clientSessionRef.current = pin;
+  }, []);
+
+  const broadcastLiveUpdate = useCallback((payload: Record<string, unknown>) => {
+    try {
+      broadcastRef.current?.postMessage(payload);
+    } catch {
+      // Ignore unsupported environments
+    }
+  }, []);
+
+  const fetchFullPublicState = useCallback(async (forcePinToLatest = false, memberLabel?: string) => {
+    const res = await fetch('/api/public', { credentials: 'include', cache: 'no-store' });
+    if (!res.ok) return null;
+
+    const pubData = (await res.json()) as {
+      storageMode?: StorageMode;
+      serverTime?: string;
+      warning?: string;
+      shipping?: ShippingConfig | null;
+      maintenance?: MaintenanceConfig | null;
+      promoBanner?: PromoBannerConfig | null;
+      promotions?: PromotionRule[];
+      productOverrides?: Record<string, ProductOverride>;
+      customProducts?: CakeProduct[];
+    };
+
+    const serverTime = pubData.serverTime ?? new Date().toISOString();
+    lastServerTimeRef.current = serverTime;
+    const resolvedMaintenance: MaintenanceConfig = pubData.maintenance
+      ? { ...DEFAULT_STATE.maintenance, ...pubData.maintenance }
+      : stateRef.current.maintenance;
+    const latestVersion = resolvedMaintenance.releaseVersion || 'v1.0.0';
+
+    if (pubData.storageMode) setStorageMode(pubData.storageMode);
+    if (pubData.warning) setSyncWarning(pubData.warning);
+    setLastLiveSyncAt(serverTime);
+
+    if (pubData.storageMode === 'supabase') {
+      setState((prev) => ({
+        ...prev,
+        shipping: pubData.shipping ? { ...DEFAULT_STATE.shipping, ...pubData.shipping } : prev.shipping,
+        maintenance: resolvedMaintenance,
+        promoBanner: pubData.promoBanner
+          ? { ...DEFAULT_STATE.promoBanner, ...pubData.promoBanner }
+          : prev.promoBanner,
+        promotions: Array.isArray(pubData.promotions) ? pubData.promotions : prev.promotions,
+        productOverrides: pubData.productOverrides ?? prev.productOverrides,
+        customProducts: Array.isArray(pubData.customProducts)
+          ? pubData.customProducts
+          : prev.customProducts,
+      }));
+    }
+
+    // Only auto-pin customer session on the public storefront (not when opening /admin or /staff directly)
+    const isPortalPath =
+      typeof window !== 'undefined' &&
+      (window.location.pathname.startsWith('/admin') ||
+        window.location.pathname.startsWith('/staff'));
+    const existingPin = clientSessionRef.current;
+    if ((!existingPin && !isPortalPath) || forcePinToLatest) {
+      const nextPin: ClientSessionPin = {
+        enteredAt: serverTime,
+        pinnedVersion: latestVersion,
+        memberLabel: memberLabel ?? existingPin?.memberLabel,
+      };
+      writeClientSession(nextPin);
+      setClientSession(nextPin);
+      clientSessionRef.current = nextPin;
+    }
+
+    return {
+      serverTime,
+      maintenance: resolvedMaintenance,
+      latestVersion,
+    };
+  }, []);
+
+  // Ultra-fast real-time poll (?lite=1) for maintenance & promo banner updates
+  const checkLiveStatusNow = useCallback(async () => {
+    // Skip poll briefly right after this tab submitted an Admin mutation to avoid race flicker
+    if (Date.now() - lastAdminMutationAtRef.current < 1500) return;
+
+    try {
+      const res = await fetch('/api/public?lite=1', { credentials: 'include', cache: 'no-store' });
+      if (!res.ok) return;
+      const data = (await res.json()) as {
+        storageMode?: StorageMode;
+        serverTime?: string;
+        maintenance?: MaintenanceConfig | null;
+        promoBanner?: PromoBannerConfig | null;
+      };
+
+      if (data.storageMode) setStorageMode(data.storageMode);
+      if (data.serverTime) {
+        lastServerTimeRef.current = data.serverTime;
+        setLastLiveSyncAt(data.serverTime);
+      }
+
+      if (data.storageMode === 'supabase' && data.maintenance) {
+        const prevMaint = stateRef.current.maintenance;
+        const nextMaint: MaintenanceConfig = { ...DEFAULT_STATE.maintenance, ...data.maintenance };
+        const wasBlocked = evaluateMaintenanceBlock(prevMaint, clientSessionRef.current);
+        const nowBlocked = evaluateMaintenanceBlock(nextMaint, clientSessionRef.current);
+
+        setState((prev) => ({
+          ...prev,
+          maintenance: nextMaint,
+          promoBanner: data.promoBanner
+            ? { ...DEFAULT_STATE.promoBanner, ...data.promoBanner }
+            : prev.promoBanner,
+        }));
+
+        // Auto-recover MaintenanceScreen -> Storefront with updated version when maintenance turns OFF!
+        if (wasBlocked && !nowBlocked) {
+          await fetchFullPublicState(true);
+        }
+      }
+    } catch {
+      // Ignore transient network hiccups during background poll
+    }
+  }, [fetchFullPublicState]);
+
+  // Initial bootstrap: public config + HttpOnly portal session
   useEffect(() => {
     let cancelled = false;
 
     async function bootstrap() {
       try {
-        const [pubRes, authRes] = await Promise.all([
-          fetch('/api/public', { credentials: 'include' }).catch(() => null),
-          fetch('/api/portal-auth', { credentials: 'include' }).catch(() => null),
+        const [, authRes] = await Promise.all([
+          fetchFullPublicState(false).catch(() => null),
+          fetch('/api/portal-auth', { credentials: 'include', cache: 'no-store' }).catch(() => null),
         ]);
 
         if (cancelled) return;
-
-        if (pubRes && pubRes.ok) {
-          const pubData = (await pubRes.json()) as {
-            storageMode?: StorageMode;
-            warning?: string;
-            shipping?: ShippingConfig | null;
-            maintenance?: MaintenanceConfig | null;
-            promoBanner?: PromoBannerConfig | null;
-            promotions?: PromotionRule[];
-            productOverrides?: Record<string, ProductOverride>;
-            customProducts?: CakeProduct[];
-          };
-
-          if (pubData.storageMode) {
-            setStorageMode(pubData.storageMode);
-          }
-          if (pubData.warning) {
-            setSyncWarning(pubData.warning);
-          }
-          if (pubData.storageMode === 'supabase') {
-            setState((prev) => ({
-              ...prev,
-              shipping: pubData.shipping ? { ...DEFAULT_STATE.shipping, ...pubData.shipping } : prev.shipping,
-              maintenance: pubData.maintenance
-                ? { ...DEFAULT_STATE.maintenance, ...pubData.maintenance }
-                : prev.maintenance,
-              promoBanner: pubData.promoBanner
-                ? { ...DEFAULT_STATE.promoBanner, ...pubData.promoBanner }
-                : prev.promoBanner,
-              promotions: Array.isArray(pubData.promotions) ? pubData.promotions : prev.promotions,
-              productOverrides: pubData.productOverrides ?? prev.productOverrides,
-              customProducts: Array.isArray(pubData.customProducts)
-                ? pubData.customProducts
-                : prev.customProducts,
-            }));
-          }
-        }
 
         if (authRes && authRes.ok) {
           const authData = (await authRes.json()) as {
@@ -272,6 +455,7 @@ export function OperationsProvider({ children }: { children: React.ReactNode }) 
         }
       } finally {
         if (!cancelled) {
+          setPublicReady(true);
           setAuthChecking(false);
         }
       }
@@ -281,13 +465,109 @@ export function OperationsProvider({ children }: { children: React.ReactNode }) 
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [fetchFullPublicState]);
+
+  // Real-Time Engine: BroadcastChannel (0ms same-browser tabs) + 3s visibility-aware polling (cross-device)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    if ('BroadcastChannel' in window) {
+      const bc = new BroadcastChannel(BROADCAST_CHANNEL_NAME);
+      broadcastRef.current = bc;
+      bc.onmessage = (event) => {
+        const msg = event.data as {
+          type?: string;
+          maintenance?: MaintenanceConfig;
+          promoBanner?: PromoBannerConfig;
+        };
+        if (msg?.type === 'maintenance_updated' && msg.maintenance) {
+          const prevMaint = stateRef.current.maintenance;
+          const nextMaint: MaintenanceConfig = { ...DEFAULT_STATE.maintenance, ...msg.maintenance };
+          const wasBlocked = evaluateMaintenanceBlock(prevMaint, clientSessionRef.current);
+          const nowBlocked = evaluateMaintenanceBlock(nextMaint, clientSessionRef.current);
+
+          setState((prev) => ({
+            ...prev,
+            maintenance: nextMaint,
+          }));
+          setLastLiveSyncAt(new Date().toISOString());
+
+          if (wasBlocked && !nowBlocked) {
+            void fetchFullPublicState(true);
+          }
+        } else if (msg?.type === 'promo_banner_updated' && msg.promoBanner) {
+          setState((prev) => ({
+            ...prev,
+            promoBanner: { ...DEFAULT_STATE.promoBanner, ...msg.promoBanner },
+          }));
+        }
+      };
+    }
+
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void checkLiveStatusNow();
+      }
+    }, REALTIME_POLL_MS);
+
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState === 'visible') {
+        void checkLiveStatusNow();
+      }
+    };
+
+    window.addEventListener('focus', handleVisibilityOrFocus);
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+
+    return () => {
+      window.clearInterval(intervalId);
+      window.removeEventListener('focus', handleVisibilityOrFocus);
+      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
+      broadcastRef.current?.close();
+      broadcastRef.current = null;
+    };
+  }, [checkLiveStatusNow, fetchFullPublicState]);
+
+  // Computed real-time maintenance & legacy version flags
+  const isBlockedByMaintenance = useMemo(
+    () => evaluateMaintenanceBlock(state.maintenance, clientSession),
+    [state.maintenance, clientSession]
+  );
+
+  const isOnLegacySession = useMemo(() => {
+    if (isBlockedByMaintenance) return false;
+    const latestVersion = state.maintenance.releaseVersion || 'v1.0.0';
+    const pinnedVersion = clientSession?.pinnedVersion ?? latestVersion;
+    const exemptDuringDrain =
+      state.maintenance.enabled && state.maintenance.mode === 'graceful_drain';
+    const olderVersionPinned = Boolean(clientSession && pinnedVersion !== latestVersion);
+    return exemptDuringDrain || olderVersionPinned;
+  }, [isBlockedByMaintenance, state.maintenance, clientSession]);
+
+  // Called when a customer logs in / re-logs in (AccountModal) or clicks "Update now"
+  const syncClientVersionOnLogin = useCallback(
+    async (memberLabel?: string) => {
+      const prevVersion = clientSessionRef.current?.pinnedVersion ?? 'v1.0.0';
+      const result = await fetchFullPublicState(true, memberLabel).catch(() => null);
+      const latestVersion =
+        result?.latestVersion ?? stateRef.current.maintenance.releaseVersion ?? 'v1.0.0';
+      const latestMaint = result?.maintenance ?? stateRef.current.maintenance;
+      const enteredMaintenance = evaluateMaintenanceBlock(latestMaint, clientSessionRef.current);
+
+      return {
+        updated: prevVersion !== latestVersion,
+        enteredMaintenance,
+        version: latestVersion,
+      };
+    },
+    [fetchFullPublicState]
+  );
 
   // Fetch full role-scoped live data from Supabase whenever a portal user is authenticated
   const refreshPortalData = useCallback(async () => {
     setSyncing(true);
     try {
-      const res = await fetch('/api/portal-data', { credentials: 'include' });
+      const res = await fetch('/api/portal-data', { credentials: 'include', cache: 'no-store' });
       if (res.status === 401) {
         setPortalUser(null);
         return;
@@ -355,7 +635,7 @@ export function OperationsProvider({ children }: { children: React.ReactNode }) 
   // Helper to send authenticated portal mutations to server-side Supabase BFF
   const sendPortalAction = useCallback(
     async (action: string, payload: Record<string, unknown>) => {
-      if (storageModeRef.current !== 'supabase') return;
+      if (storageModeRef.current !== 'supabase') return null;
       try {
         const res = await fetch('/api/portal-action', {
           method: 'POST',
@@ -365,9 +645,11 @@ export function OperationsProvider({ children }: { children: React.ReactNode }) 
         });
         if (res.status === 401) {
           setPortalUser(null);
+          return null;
         }
+        return (await res.json()) as Record<string, unknown>;
       } catch {
-        // Keep optimistic state if offline
+        return null;
       }
     },
     []
@@ -571,7 +853,11 @@ export function OperationsProvider({ children }: { children: React.ReactNode }) 
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             credentials: 'include',
-            body: JSON.stringify(newOrder),
+            body: JSON.stringify({
+              ...newOrder,
+              sessionEnteredAt: clientSessionRef.current?.enteredAt ?? null,
+              sessionPinnedVersion: clientSessionRef.current?.pinnedVersion ?? null,
+            }),
           }).catch(() => undefined);
         }
       }
@@ -738,9 +1024,10 @@ export function OperationsProvider({ children }: { children: React.ReactNode }) 
         ...prev,
         promoBanner: nextValue,
       }));
+      broadcastLiveUpdate({ type: 'promo_banner_updated', promoBanner: nextValue });
       void sendPortalAction('update_promo_banner', { value: nextValue });
     },
-    [sendPortalAction]
+    [broadcastLiveUpdate, sendPortalAction]
   );
 
   const updateShippingConfig = useCallback(
@@ -756,15 +1043,71 @@ export function OperationsProvider({ children }: { children: React.ReactNode }) 
   );
 
   const updateMaintenance = useCallback(
-    (patch: Partial<MaintenanceConfig>) => {
-      const nextValue = { ...stateRef.current.maintenance, ...patch };
-      setState((prev) => ({
+    (patch: Partial<MaintenanceConfig>, immediate = true) => {
+      const prev = stateRef.current.maintenance;
+      const nowIso = new Date().toISOString();
+      const nextEnabled = patch.enabled !== undefined ? patch.enabled : prev.enabled;
+      const nextMode = patch.mode !== undefined ? patch.mode : prev.mode;
+
+      let nextActivatedAt = prev.activatedAt ?? null;
+      if (!nextEnabled) {
+        nextActivatedAt = null;
+      } else if (
+        !prev.enabled ||
+        (nextMode === 'graceful_drain' && prev.mode !== 'graceful_drain') ||
+        !nextActivatedAt
+      ) {
+        nextActivatedAt = nowIso;
+      }
+
+      const nextValue: MaintenanceConfig = {
         ...prev,
+        ...patch,
+        releaseVersion: patch.releaseVersion ?? prev.releaseVersion ?? 'v1.0.0',
+        activatedAt: nextActivatedAt,
+        updatedAt: nowIso,
+      };
+
+      lastAdminMutationAtRef.current = Date.now();
+      setState((curr) => ({
+        ...curr,
         maintenance: nextValue,
       }));
-      void sendPortalAction('update_maintenance', { value: nextValue });
+      broadcastLiveUpdate({ type: 'maintenance_updated', maintenance: nextValue });
+
+      const commitToServer = () => {
+        void sendPortalAction('update_maintenance', { value: nextValue }).then((res) => {
+          const canonical = res?.maintenance as MaintenanceConfig | undefined;
+          if (canonical) {
+            const merged = { ...DEFAULT_STATE.maintenance, ...canonical };
+            setState((curr) => ({ ...curr, maintenance: merged }));
+            broadcastLiveUpdate({ type: 'maintenance_updated', maintenance: merged });
+          }
+        });
+      };
+
+      if (maintenanceDebounceRef.current) {
+        window.clearTimeout(maintenanceDebounceRef.current);
+        maintenanceDebounceRef.current = null;
+      }
+
+      if (immediate) {
+        commitToServer();
+      } else {
+        maintenanceDebounceRef.current = window.setTimeout(commitToServer, 450);
+      }
     },
-    [sendPortalAction]
+    [broadcastLiveUpdate, sendPortalAction]
+  );
+
+  const bumpReleaseVersion = useCallback(
+    (nextVersion?: string) => {
+      const target =
+        nextVersion?.trim() || incrementSemverTag(stateRef.current.maintenance.releaseVersion);
+      updateMaintenance({ releaseVersion: target }, true);
+      return target;
+    },
+    [updateMaintenance]
   );
 
   const addMaintenanceLog = useCallback(
@@ -826,9 +1169,17 @@ export function OperationsProvider({ children }: { children: React.ReactNode }) 
     () => ({
       storageMode,
       authChecking,
+      publicReady,
       syncing,
       syncWarning,
+      lastLiveSyncAt,
       refreshPortalData,
+      checkLiveStatusNow,
+      clientSession,
+      ensureCustomerSessionPinned,
+      isBlockedByMaintenance,
+      isOnLegacySession,
+      syncClientVersionOnLogin,
       portalUser,
       loginPortal,
       logoutPortal,
@@ -862,6 +1213,7 @@ export function OperationsProvider({ children }: { children: React.ReactNode }) 
       maintenance: state.maintenance,
       maintenanceLogs: state.maintenanceLogs,
       updateMaintenance,
+      bumpReleaseVersion,
       addMaintenanceLog,
       toggleMaintenanceLogStatus,
       shiftHandovers: state.shiftHandovers,
@@ -871,9 +1223,17 @@ export function OperationsProvider({ children }: { children: React.ReactNode }) 
     [
       storageMode,
       authChecking,
+      publicReady,
       syncing,
       syncWarning,
+      lastLiveSyncAt,
       refreshPortalData,
+      checkLiveStatusNow,
+      clientSession,
+      ensureCustomerSessionPinned,
+      isBlockedByMaintenance,
+      isOnLegacySession,
+      syncClientVersionOnLogin,
       portalUser,
       loginPortal,
       logoutPortal,
@@ -900,6 +1260,7 @@ export function OperationsProvider({ children }: { children: React.ReactNode }) 
       updateShippingConfig,
       calculateShippingFee,
       updateMaintenance,
+      bumpReleaseVersion,
       addMaintenanceLog,
       toggleMaintenanceLogStatus,
       recordShiftHandover,

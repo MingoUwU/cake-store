@@ -27,6 +27,9 @@ import {
   ShieldCheck,
   Database,
   RefreshCw,
+  Radio,
+  GitBranch,
+  Users,
 } from 'lucide-react';
 import { useOperations } from '../../context/OperationsContext';
 import { useAppRoute } from '../../context/RouteContext';
@@ -314,6 +317,7 @@ export function AdminDashboard() {
     maintenance,
     maintenanceLogs,
     updateMaintenance,
+    bumpReleaseVersion,
     addMaintenanceLog,
     toggleMaintenanceLogStatus,
     shiftHandovers,
@@ -1895,12 +1899,22 @@ export function AdminDashboard() {
                         <Power className="h-5 w-5" />
                       </span>
                       <div>
-                        <p className="text-[10px] tracking-[0.2em] text-white/55 uppercase">
-                          Trạng Thái Trang Khách Hàng (/)
-                        </p>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="text-[10px] tracking-[0.2em] text-white/55 uppercase">
+                            Trạng Thái Trang Khách Hàng (/)
+                          </p>
+                          <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/35 bg-emerald-500/12 px-2 py-0.5 text-[9px] font-semibold tracking-[0.1em] text-emerald-200 uppercase">
+                            <Radio className="h-2.5 w-2.5 animate-pulse" />
+                            Real-Time
+                          </span>
+                        </div>
                         <h2 className="font-serif text-2xl">
                           {maintenance.enabled
-                            ? 'Đang Bật Chế Độ Bảo Trì'
+                            ? maintenance.mode === 'graceful_drain'
+                              ? 'Bảo Trì Theo Phiên (Giữ Bản Cũ Cho Khách Đang Vào)'
+                              : maintenance.mode === 'orders_only'
+                                ? 'Đang Tạm Khóa Đặt Đơn Mới'
+                                : 'Đang Khóa Toàn Trang (Real-Time)'
                             : 'Website Đang Hoạt Động Bình Thường'}
                         </h2>
                       </div>
@@ -1909,11 +1923,14 @@ export function AdminDashboard() {
                     <button
                       type="button"
                       onClick={() => {
-                        updateMaintenance({ enabled: !maintenance.enabled });
+                        const nextEnabled = !maintenance.enabled;
+                        updateMaintenance({ enabled: nextEnabled }, true);
                         notify(
-                          maintenance.enabled
-                            ? 'Đã tắt bảo trì — Website mở lại cho khách!'
-                            : 'Đã bật chế độ bảo trì trang khách!'
+                          nextEnabled
+                            ? maintenance.mode === 'graceful_drain'
+                              ? 'Đã bật Bảo Trì Theo Phiên — Khách đang vào vẫn dùng bản cũ, khách mới/login sau nhận bản mới!'
+                              : 'Đã bật bảo trì Real-Time — Trang khách cập nhật ngay lập tức!'
+                            : 'Đã tắt bảo trì Real-Time — Trang khách tự mở lại không cần F5!'
                         );
                       }}
                       className={`px-5 py-2.5 text-[11px] font-semibold tracking-[0.16em] uppercase cursor-pointer ${
@@ -1926,24 +1943,138 @@ export function AdminDashboard() {
                     </button>
                   </div>
 
-                  <div className="mt-5 grid gap-4 sm:grid-cols-2">
-                    <div>
-                      <label className="block text-[10px] tracking-[0.16em] text-white/55 uppercase">
-                        Phạm Vi Bảo Trì
-                      </label>
-                      <select
-                        value={maintenance.mode}
-                        onChange={(e) =>
-                          updateMaintenance({
-                            mode: e.target.value as 'full_site' | 'orders_only',
-                          })
-                        }
-                        className="mt-1.5 w-full border border-white/15 bg-[#0C101C] px-3 py-2 text-base text-white md:text-xs"
-                      >
-                        <option value="full_site">Khóa toàn bộ trang khách (Màn hình Bảo Trì)</option>
-                        <option value="orders_only">Cho xem bánh, chỉ tạm khóa đặt hàng</option>
-                      </select>
+                  {/* 3 Maintenance Mode Cards */}
+                  <div className="mt-5">
+                    <label className="block text-[10px] tracking-[0.16em] text-white/55 uppercase">
+                      Chọn Chế Độ Bảo Trì (Áp Dụng Real-Time)
+                    </label>
+                    <div className="mt-2 grid gap-2.5 sm:grid-cols-3">
+                      {[
+                        {
+                          id: 'graceful_drain' as const,
+                          title: 'Bảo Trì Theo Phiên (Giữ Bản Cũ)',
+                          desc: 'Khách đang vào trước đó vẫn xài & đặt bánh bản cũ bình thường. Khách mới hoặc lần đăng nhập/truy cập sau mới vào bảo trì & cập nhật bản mới.',
+                          badge: 'Khuyên dùng',
+                        },
+                        {
+                          id: 'full_site' as const,
+                          title: 'Khóa Toàn Trang Tức Thì',
+                          desc: 'Chặn toàn bộ khách hàng ngay lập tức (kể cả người đang mở trang web) chuyển thẳng sang màn hình bảo trì.',
+                          badge: 'Khẩn cấp',
+                        },
+                        {
+                          id: 'orders_only' as const,
+                          title: 'Chỉ Khóa Đặt Hàng',
+                          desc: 'Khách vẫn xem bộ sưu tập & xoay bánh 3D bình thường, chỉ tạm tắt nút gửi đơn thanh toán.',
+                          badge: 'Nhẹ nhàng',
+                        },
+                      ].map((opt) => {
+                        const selected = maintenance.mode === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => {
+                              updateMaintenance({ mode: opt.id }, true);
+                              notify(`Đã chuyển chế độ bảo trì sang: ${opt.title}`);
+                            }}
+                            className={`flex flex-col justify-between border p-3 text-left transition-all cursor-pointer ${
+                              selected
+                                ? 'border-[#C8A464] bg-[#C8A464]/14 text-white shadow-[0_0_0_1px_rgba(200,164,100,0.35)]'
+                                : 'border-white/12 bg-black/25 text-white/70 hover:border-white/30'
+                            }`}
+                          >
+                            <div>
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-[11px] font-semibold text-[#F7F3EC]">
+                                  {opt.title}
+                                </span>
+                              </div>
+                              <p className="mt-1.5 text-[11px] leading-relaxed text-white/60">
+                                {opt.desc}
+                              </p>
+                            </div>
+                            <span
+                              className={`mt-2.5 inline-block w-fit px-2 py-0.5 text-[9px] font-semibold tracking-[0.12em] uppercase ${
+                                selected
+                                  ? 'bg-[#C8A464] text-[#060811]'
+                                  : 'bg-white/8 text-white/55'
+                              }`}
+                            >
+                              {selected ? 'Đang Chọn' : opt.badge}
+                            </span>
+                          </button>
+                        );
+                      })}
                     </div>
+                  </div>
+
+                  {/* Release Version & Soft Rollout Panel */}
+                  <div className="mt-4 border border-[#C8A464]/28 bg-black/25 p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex items-center gap-2">
+                        <GitBranch className="h-4 w-4 text-[#C8A464]" />
+                        <span className="text-[11px] font-semibold tracking-[0.14em] text-[#E6CFA3] uppercase">
+                          Quản Lý Phiên Bản Khách Hàng (Version Pinning)
+                        </span>
+                      </div>
+                      {maintenance.enabled && maintenance.activatedAt && (
+                        <span className="inline-flex items-center gap-1.5 font-mono text-[10px] text-amber-200/90">
+                          <Users className="h-3 w-3" />
+                          Mốc giữ phiên cũ:{' '}
+                          {new Date(maintenance.activatedAt).toLocaleTimeString('vi-VN')}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="mt-3 grid gap-3 sm:grid-cols-12">
+                      <div className="sm:col-span-5">
+                        <label className="block text-[10px] tracking-[0.14em] text-white/55 uppercase">
+                          Phiên Bản Đích Hiện Tại
+                        </label>
+                        <input
+                          type="text"
+                          value={maintenance.releaseVersion || 'v1.0.0'}
+                          onChange={(e) =>
+                            updateMaintenance({ releaseVersion: e.target.value }, false)
+                          }
+                          className="mt-1 w-full border border-white/15 bg-black/40 px-3 py-2 font-mono text-base text-[#E6CFA3] md:text-xs"
+                        />
+                      </div>
+                      <div className="flex items-end sm:col-span-7">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const nextV = bumpReleaseVersion();
+                            notify(
+                              `Đã phát hành ${nextV}! Khách cũ tiếp tục dùng bản cũ ổn định — lần đăng nhập / truy cập sau sẽ tự cập nhật lên ${nextV}.`
+                            );
+                          }}
+                          className="inline-flex w-full items-center justify-center gap-2 border border-[#C8A464]/55 bg-[#C8A464]/15 px-4 py-2 text-[10px] font-semibold tracking-[0.16em] text-[#E6CFA3] uppercase transition-colors hover:bg-[#C8A464] hover:text-[#060811] cursor-pointer"
+                        >
+                          <Sparkles className="h-3.5 w-3.5" />
+                          Phát Hành Phiên Bản Mới (+0.1)
+                        </button>
+                      </div>
+                    </div>
+
+                    <label className="mt-3 flex items-center gap-2.5 text-xs text-white/75 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={maintenance.showLegacyNotice !== false}
+                        onChange={(e) =>
+                          updateMaintenance({ showLegacyNotice: e.target.checked }, true)
+                        }
+                        className="h-4 w-4 accent-[#C8A464]"
+                      />
+                      <span>
+                        Hiện thanh thông báo mềm cho khách đang dùng bản cũ (không chặn thao tác, có
+                        nút cập nhật chủ động)
+                      </span>
+                    </label>
+                  </div>
+
+                  <div className="mt-4 grid gap-4 sm:grid-cols-2">
                     <div>
                       <label className="block text-[10px] tracking-[0.16em] text-white/55 uppercase">
                         Dự Kiến Mở Lại
@@ -1951,9 +2082,24 @@ export function AdminDashboard() {
                       <input
                         type="text"
                         value={maintenance.expectedResume}
-                        onChange={(e) => updateMaintenance({ expectedResume: e.target.value })}
+                        onChange={(e) =>
+                          updateMaintenance({ expectedResume: e.target.value }, false)
+                        }
                         className="mt-1.5 w-full border border-white/15 bg-black/30 px-3 py-2 text-base text-white md:text-xs"
                       />
+                    </div>
+                    <div className="flex items-end">
+                      <label className="flex items-center gap-2.5 pb-2 text-xs text-white/80 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={maintenance.showHotline}
+                          onChange={(e) =>
+                            updateMaintenance({ showHotline: e.target.checked }, true)
+                          }
+                          className="h-4 w-4 accent-[#9E1B32]"
+                        />
+                        Hiển thị nút gọi Hotline đặt bánh gấp trên màn hình bảo trì
+                      </label>
                     </div>
                   </div>
 
@@ -1965,7 +2111,7 @@ export function AdminDashboard() {
                       <input
                         type="text"
                         value={maintenance.headline}
-                        onChange={(e) => updateMaintenance({ headline: e.target.value })}
+                        onChange={(e) => updateMaintenance({ headline: e.target.value }, false)}
                         className="mt-1.5 w-full border border-white/15 bg-black/30 px-3 py-2 text-base text-white md:text-xs"
                       />
                     </div>
@@ -1976,7 +2122,7 @@ export function AdminDashboard() {
                       <textarea
                         rows={3}
                         value={maintenance.message}
-                        onChange={(e) => updateMaintenance({ message: e.target.value })}
+                        onChange={(e) => updateMaintenance({ message: e.target.value }, false)}
                         className="mt-1.5 w-full border border-white/15 bg-black/30 px-3 py-2 text-base text-white md:text-xs"
                       />
                     </div>
@@ -1987,13 +2133,24 @@ export function AdminDashboard() {
                       <AlertTriangle className="h-3.5 w-3.5 text-amber-300" />
                       Cổng Admin (/admin) và Staff (/staff) vẫn truy cập bình thường khi bật bảo trì.
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => navigate('/')}
-                      className="text-[10px] font-semibold tracking-[0.14em] text-[#E6CFA3] uppercase underline cursor-pointer"
-                    >
-                      Kiểm tra trang khách →
-                    </button>
+                    <div className="flex flex-wrap items-center gap-4">
+                      <a
+                        href="/"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-[10px] font-semibold tracking-[0.14em] text-emerald-300 uppercase underline"
+                      >
+                        <ExternalLink className="h-3 w-3" />
+                        Mở Tab Khách Mới (Test)
+                      </a>
+                      <button
+                        type="button"
+                        onClick={() => navigate('/')}
+                        className="text-[10px] font-semibold tracking-[0.14em] text-[#E6CFA3] uppercase underline cursor-pointer"
+                      >
+                        Kiểm tra trang khách →
+                      </button>
+                    </div>
                   </div>
                 </div>
 

@@ -125,13 +125,19 @@ export interface MaintenanceLog {
   note: string;
 }
 
+export type MaintenanceMode = 'full_site' | 'orders_only' | 'graceful_drain';
+
 export interface MaintenanceConfig {
   enabled: boolean;
-  mode: 'full_site' | 'orders_only';
+  mode: MaintenanceMode;
   headline: string;
   message: string;
   expectedResume: string;
   showHotline: boolean;
+  releaseVersion: string;
+  activatedAt?: string | null;
+  showLegacyNotice?: boolean;
+  updatedAt?: string;
 }
 
 export interface PromoBannerConfig {
@@ -290,6 +296,9 @@ export const INITIAL_MAINTENANCE: MaintenanceConfig = {
     'Gian bếp và hệ thống đặt bánh trực tuyến đang được bảo trì định kỳ để mang lại trải nghiệm mượt mà hơn. Quý khách cần đặt bánh gấp vui lòng gọi trực tiếp Hotline nhé!',
   expectedResume: 'Hôm nay · 22:30',
   showHotline: true,
+  releaseVersion: 'v1.0.0',
+  activatedAt: null,
+  showLegacyNotice: true,
 };
 
 export const INITIAL_MAINTENANCE_LOGS: MaintenanceLog[] = [

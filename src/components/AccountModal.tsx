@@ -1,21 +1,55 @@
 import { useState } from 'react';
-import { X, Sparkles, Check } from 'lucide-react';
+import { X, Sparkles, Check, LogOut, RefreshCw } from 'lucide-react';
 import { useAtelier } from '../context/AtelierContext';
+import { useOperations } from '../context/OperationsContext';
 
 export function AccountModal() {
   const { isAccountOpen, setAccountOpen, showToast } = useAtelier();
+  const { clientSession, maintenance, isOnLegacySession, syncClientVersionOnLogin } =
+    useOperations();
   const [mode, setMode] = useState<'signin' | 'register'>('signin');
   const [phoneOrEmail, setPhoneOrEmail] = useState('');
   const [name, setName] = useState('');
-  const [signedInUser, setSignedInUser] = useState<string | null>(null);
+  const [signedInUser, setSignedInUser] = useState<string | null>(
+    () => clientSession?.memberLabel ?? null
+  );
+  const [syncingVersion, setSyncingVersion] = useState(false);
 
   if (!isAccountOpen) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const display = name.trim() || phoneOrEmail.split('@')[0] || 'Khách Thân Thiết';
-    setSignedInUser(display);
-    showToast('Chào mừng đến Tiệm Bánh CACAO', `Xin chào ${display}`);
+    if (syncingVersion) return;
+    setSyncingVersion(true);
+    try {
+      const display = name.trim() || phoneOrEmail.split('@')[0] || 'Khách Thân Thiết';
+      // Re-authenticating automatically aligns the customer's session to the latest live version/maintenance state
+      const result = await syncClientVersionOnLogin(display);
+      setSignedInUser(display);
+
+      if (result.enteredMaintenance) {
+        setAccountOpen(false);
+        return;
+      }
+
+      if (result.updated) {
+        showToast(
+          `Đã cập nhật lên phiên bản ${result.version}`,
+          `Xin chào ${display} · Dữ liệu mới nhất đã sẵn sàng`
+        );
+      } else {
+        showToast('Chào mừng đến Tiệm Bánh CACAO', `Xin chào ${display} (${result.version})`);
+      }
+    } finally {
+      setSyncingVersion(false);
+    }
+  };
+
+  const handleLogout = () => {
+    setSignedInUser(null);
+    setPhoneOrEmail('');
+    setName('');
+    showToast('Đã đăng xuất thành viên', 'Lần đăng nhập tiếp theo sẽ đồng bộ phiên bản mới nhất.');
   };
 
   return (
@@ -40,18 +74,38 @@ export function AccountModal() {
           <X className="h-4 w-4" />
         </button>
 
-        <div className="flex items-center gap-2 text-[10px] tracking-[0.22em] text-[#C8A464] uppercase">
-          <Sparkles className="h-3.5 w-3.5" />
-          Khách Hàng Thân Thiết CACAO
+        <div className="flex items-center justify-between gap-2 pr-8">
+          <div className="flex items-center gap-2 text-[10px] tracking-[0.22em] text-[#C8A464] uppercase">
+            <Sparkles className="h-3.5 w-3.5" />
+            Khách Hàng Thân Thiết CACAO
+          </div>
+          {clientSession && (
+            <span className="border border-white/12 bg-white/[0.04] px-2 py-0.5 font-mono text-[9px] text-white/60">
+              {clientSession.pinnedVersion}
+            </span>
+          )}
         </div>
+
+        {isOnLegacySession && (
+          <div className="mt-4 border border-amber-400/35 bg-amber-500/10 px-3.5 py-2.5 text-[11px] leading-relaxed text-amber-100">
+            Phiên hiện tại đang giữ ổn định ở bản{' '}
+            <strong className="font-mono text-white">
+              {clientSession?.pinnedVersion ?? 'v1.0.0'}
+            </strong>
+            . Khi đăng nhập lại, hệ thống sẽ tự động cập nhật sang phiên bản mới nhất{' '}
+            <strong className="font-mono text-[#E6CFA3]">
+              {maintenance.releaseVersion || 'v1.0.0'}
+            </strong>
+            .
+          </div>
+        )}
 
         {signedInUser ? (
           <div className="mt-5">
-            <h3 className="font-serif text-3xl font-normal">
-              Xin chào, {signedInUser}
-            </h3>
+            <h3 className="font-serif text-3xl font-normal">Xin chào, {signedInUser}</h3>
             <p className="mt-2 text-xs leading-relaxed text-white/65">
-              Thành viên Tiệm Bánh CACAO được ưu tiên lịch đặt bánh cuối tuần, tích điểm đổi hộp Su Kem & nhận ưu đãi sinh nhật hàng năm.
+              Thành viên Tiệm Bánh CACAO được ưu tiên lịch đặt bánh cuối tuần, tích điểm đổi hộp Su
+              Kem &amp; nhận ưu đãi sinh nhật hàng năm.
             </p>
             <div className="mt-6 space-y-2.5 border-y border-white/10 py-4 text-xs">
               <div className="flex items-center gap-2.5 text-[#E6CFA3]">
@@ -60,16 +114,35 @@ export function AccountModal() {
               </div>
               <div className="flex items-center gap-2.5 text-[#E6CFA3]">
                 <Check className="h-4 w-4" />
-                <span>Lưu mẫu thiết kế bánh 3D & lịch sử đặt bánh</span>
+                <span>Lưu mẫu thiết kế bánh 3D &amp; lịch sử đặt bánh</span>
+              </div>
+              <div className="flex items-center gap-2.5 text-white/70">
+                <RefreshCw className="h-3.5 w-3.5 text-[#C8A464]" />
+                <span>
+                  Phiên bản đang đồng bộ:{' '}
+                  <strong className="font-mono text-white">
+                    {clientSession?.pinnedVersion ?? maintenance.releaseVersion}
+                  </strong>
+                </span>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => setAccountOpen(false)}
-              className="mt-6 w-full bg-[#9E1B32] py-3 text-[11px] tracking-[0.18em] text-white uppercase hover:bg-[#b5223c] cursor-pointer"
-            >
-              Tiếp Tục Khám Phá
-            </button>
+            <div className="mt-6 flex gap-2.5">
+              <button
+                type="button"
+                onClick={() => setAccountOpen(false)}
+                className="flex-1 bg-[#9E1B32] py-3 text-[11px] tracking-[0.18em] text-white uppercase hover:bg-[#b5223c] cursor-pointer"
+              >
+                Tiếp Tục Khám Phá
+              </button>
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="inline-flex items-center justify-center gap-1.5 border border-white/15 px-4 py-3 text-[10px] tracking-[0.14em] text-white/75 uppercase hover:border-rose-400/50 hover:text-rose-200 cursor-pointer"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                Thoát
+              </button>
+            </div>
           </div>
         ) : (
           <>
@@ -77,7 +150,8 @@ export function AccountModal() {
               {mode === 'signin' ? 'Đăng Nhập Thành Viên' : 'Đăng Ký Thành Viên Mới'}
             </h3>
             <p className="mt-2 text-xs leading-relaxed text-white/60">
-              Lưu lại những mẫu bánh yêu thích, theo dõi lịch giao bánh và nhận thông báo mẻ bánh mới mỗi tuần.
+              Lưu lại những mẫu bánh yêu thích, theo dõi lịch giao bánh và tự động đồng bộ phiên bản
+              mới nhất của Tiệm Bánh CACAO.
             </p>
 
             <div className="mt-5 grid grid-cols-2 border border-white/12 p-1 text-[10px] tracking-[0.16em] uppercase">
@@ -146,9 +220,14 @@ export function AccountModal() {
 
               <button
                 type="submit"
-                className="btn-sheen mt-2 w-full bg-[#9E1B32] py-3.5 text-[11px] font-medium tracking-[0.2em] text-white uppercase transition-colors hover:bg-[#b5223c] cursor-pointer"
+                disabled={syncingVersion}
+                className="btn-sheen mt-2 w-full bg-[#9E1B32] py-3.5 text-[11px] font-medium tracking-[0.2em] text-white uppercase transition-colors hover:bg-[#b5223c] disabled:opacity-60 cursor-pointer"
               >
-                {mode === 'signin' ? 'Đăng Nhập Ngay' : 'Tạo Tài Khoản'}
+                {syncingVersion
+                  ? 'Đang Đồng Bộ Phiên Bản...'
+                  : mode === 'signin'
+                    ? 'Đăng Nhập Ngay'
+                    : 'Tạo Tài Khoản'}
               </button>
             </form>
           </>

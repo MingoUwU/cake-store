@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { RouteProvider, useAppRoute } from './context/RouteContext';
 import { OperationsProvider, useOperations } from './context/OperationsContext';
 import { AtelierProvider } from './context/AtelierContext';
@@ -26,6 +26,7 @@ import { FinalCTA } from './components/Sections/FinalCTA';
 import { Footer } from './components/Sections/Footer';
 import { PortalLoginGate } from './components/Portal/PortalLoginGate';
 import { MaintenanceScreen } from './components/Portal/MaintenanceScreen';
+import { LegacySessionBanner } from './components/Portal/LegacySessionBanner';
 
 // Lazy-loaded internal dashboards so public visitors download 0 bytes of admin/staff bundles
 const AdminDashboard = lazy(() => import('./components/Portal/AdminDashboard'));
@@ -41,14 +42,29 @@ function PortalLoadingFallback() {
 }
 
 function StorefrontExperience() {
-  const { maintenance } = useOperations();
+  const { publicReady, isBlockedByMaintenance, ensureCustomerSessionPinned } = useOperations();
   const [heroReady, setHeroReady] = useState(false);
+
+  useEffect(() => {
+    if (publicReady) {
+      ensureCustomerSessionPinned();
+    }
+  }, [publicReady, ensureCustomerSessionPinned]);
 
   const handlePreloaderDone = useCallback(() => {
     setHeroReady(true);
   }, []);
 
-  if (maintenance.enabled && maintenance.mode === 'full_site') {
+  // Wait ~150ms for initial server maintenance check so blocked visitors never flash storefront/WebGL
+  if (!publicReady) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#060811] text-[#E6CFA3]">
+        <span className="h-9 w-9 animate-spin rounded-full border-2 border-[#C8A464]/25 border-t-[#E6CFA3]" />
+      </div>
+    );
+  }
+
+  if (isBlockedByMaintenance) {
     return <MaintenanceScreen />;
   }
 
@@ -80,6 +96,7 @@ function StorefrontExperience() {
         <AccountModal />
         <PolicyModal />
         <ToastNotification />
+        <LegacySessionBanner />
         <MobileBottomDock />
       </SmoothScrollProvider>
     </AtelierProvider>

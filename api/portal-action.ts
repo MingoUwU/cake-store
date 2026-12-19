@@ -343,15 +343,51 @@ export async function POST(request: Request): Promise<Response> {
       }
 
       case 'update_maintenance': {
+        const nowIso = new Date().toISOString();
+        const incoming = (payload.value ?? {}) as Record<string, unknown>;
+        const { data: existingRow } = await supabase
+          .from('cacao_settings')
+          .select('value')
+          .eq('key', 'maintenance')
+          .maybeSingle();
+
+        const prevVal = (existingRow?.value ?? {}) as Record<string, unknown>;
+        const nextEnabled = Boolean(incoming.enabled);
+        const wasEnabled = Boolean(prevVal.enabled);
+        const nextMode = String(incoming.mode ?? prevVal.mode ?? 'full_site');
+        const prevMode = String(prevVal.mode ?? 'full_site');
+
+        // Stamp canonical server activatedAt when maintenance turns ON or switches into graceful_drain
+        let activatedAt: string | null = (prevVal.activatedAt as string | null) ?? null;
+        if (!nextEnabled) {
+          activatedAt = null;
+        } else if (!wasEnabled || (nextMode === 'graceful_drain' && prevMode !== 'graceful_drain')) {
+          activatedAt = nowIso;
+        } else if (!activatedAt) {
+          activatedAt = nowIso;
+        }
+
+        const canonicalValue = {
+          ...prevVal,
+          ...incoming,
+          releaseVersion: String(incoming.releaseVersion ?? prevVal.releaseVersion ?? 'v1.0.0'),
+          activatedAt,
+          updatedAt: nowIso,
+        };
+
         const { error } = await supabase.from('cacao_settings').upsert(
           {
             key: 'maintenance',
-            value: payload.value ?? {},
-            updated_at: new Date().toISOString(),
+            value: canonicalValue,
+            updated_at: nowIso,
           },
           { onConflict: 'key' }
         );
         dbError = error;
+        if (!error) {
+          metric('portal.action', 1, { action, role: session.role, outcome: 'ok' });
+          return jsonResponse({ ok: true, storageMode: 'supabase', maintenance: canonicalValue });
+        }
         break;
       }
 
