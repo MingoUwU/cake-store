@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Wrench, Phone, Clock, ShieldCheck, ChefHat, Radio, RefreshCw } from 'lucide-react';
+import { Wrench, Phone, Clock, ShieldCheck, ChefHat, Truck, Radio, RefreshCw } from 'lucide-react';
 import { useOperations } from '../../context/OperationsContext';
 import { useAppRoute } from '../../context/RouteContext';
 import { SHOP_INFO } from '../../data/cakes';
@@ -114,6 +114,15 @@ export function MaintenanceScreen() {
           >
             <ChefHat className="h-3.5 w-3.5" />
             Cổng Nhân Viên
+          </button>
+          <span className="text-white/20">·</span>
+          <button
+            type="button"
+            onClick={() => navigate('/shipper')}
+            className="inline-flex items-center gap-1.5 transition-colors hover:text-sky-300 cursor-pointer"
+          >
+            <Truck className="h-3.5 w-3.5" />
+            Cổng Shipper
           </button>
         </div>
       </div>

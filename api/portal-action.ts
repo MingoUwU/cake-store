@@ -6,6 +6,12 @@ import {
   mapOrderToDb,
 } from './_lib/supabaseServer.js';
 
+const SHIPPER_ACTIONS = new Set([
+  'shipper_claim_order',
+  'shipper_complete_order',
+  'shipper_report_issue',
+]);
+
 const STAFF_ACTIONS = new Set([
   'create_order',
   'update_order_status',
@@ -46,16 +52,22 @@ export async function POST(request: Request): Promise<Response> {
     const action = String(body.action ?? '');
     const payload = (body.payload ?? {}) as Record<string, unknown>;
 
+    const isShipperAction = SHIPPER_ACTIONS.has(action);
     const isStaffAction = STAFF_ACTIONS.has(action);
     const isAdminAction = ADMIN_ACTIONS.has(action);
 
-    if (!isStaffAction && !isAdminAction) {
+    if (!isShipperAction && !isStaffAction && !isAdminAction) {
       return jsonResponse({ error: 'Hành động không hợp lệ.' }, 400);
     }
 
     if (isAdminAction && session.role !== 'admin') {
       metric('portal.action', 1, { action, role: session.role, outcome: 'forbidden' });
       return jsonResponse({ error: 'Chỉ Quản Trị Viên (Admin) mới có quyền thực hiện.' }, 403);
+    }
+
+    if (isStaffAction && session.role === 'shipper') {
+      metric('portal.action', 1, { action, role: session.role, outcome: 'forbidden' });
+      return jsonResponse({ error: 'Tài khoản Shipper chỉ có quyền thao tác đơn giao hàng.' }, 403);
     }
 
     const supabase = getSupabaseAdmin();
@@ -67,6 +79,57 @@ export async function POST(request: Request): Promise<Response> {
     let dbError: { message: string } | null = null;
 
     switch (action) {
+      case 'shipper_claim_order': {
+        const orderId = String(payload.orderId ?? '');
+        const shipperName = String(payload.shipperName ?? session.name).slice(0, 120);
+        const note = payload.note ? String(payload.note).slice(0, 500) : undefined;
+        const updateFields: Record<string, unknown> = {
+          status: 'shipping',
+          assigned_shipper: shipperName,
+        };
+        if (note !== undefined) updateFields.note = note;
+        const { error } = await supabase
+          .from('cacao_orders')
+          .update(updateFields)
+          .eq('id', orderId)
+          .eq('delivery_type', 'delivery');
+        dbError = error;
+        break;
+      }
+
+      case 'shipper_complete_order': {
+        const orderId = String(payload.orderId ?? '');
+        const shipperName = payload.shipperName
+          ? String(payload.shipperName).slice(0, 120)
+          : session.name;
+        const note = payload.note ? String(payload.note).slice(0, 500) : undefined;
+        const updateFields: Record<string, unknown> = {
+          status: 'completed',
+          paid: true,
+          assigned_shipper: shipperName,
+        };
+        if (note !== undefined) updateFields.note = note;
+        const { error } = await supabase
+          .from('cacao_orders')
+          .update(updateFields)
+          .eq('id', orderId)
+          .eq('delivery_type', 'delivery');
+        dbError = error;
+        break;
+      }
+
+      case 'shipper_report_issue': {
+        const orderId = String(payload.orderId ?? '');
+        const note = String(payload.note ?? '').slice(0, 500);
+        const { error } = await supabase
+          .from('cacao_orders')
+          .update({ note })
+          .eq('id', orderId)
+          .eq('delivery_type', 'delivery');
+        dbError = error;
+        break;
+      }
+
       case 'create_order': {
         const dbRow = mapOrderToDb({
           ...payload,

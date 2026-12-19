@@ -1,6 +1,6 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 
-export type ServerPortalRole = 'admin' | 'staff';
+export type ServerPortalRole = 'admin' | 'staff' | 'shipper';
 
 export interface ServerPortalUser {
   id: string;
@@ -38,10 +38,13 @@ function getServerAccounts() {
   const adminPassword = (process.env.ADMIN_PASSWORD ?? '').trim();
   const staffEmail = (process.env.STAFF_EMAIL ?? '').trim().toLowerCase();
   const staffPassword = (process.env.STAFF_PASSWORD ?? '').trim();
+  const shipperEmail = (process.env.SHIPPER_EMAIL ?? '').trim().toLowerCase();
+  const shipperPassword = (process.env.SHIPPER_PASSWORD ?? '').trim();
 
   return {
     adminConfigured: Boolean(adminEmail && adminPassword),
     staffConfigured: Boolean(staffEmail && staffPassword),
+    shipperConfigured: Boolean(shipperEmail && shipperPassword),
     admin: {
       email: adminEmail,
       password: adminPassword,
@@ -65,6 +68,17 @@ function getServerAccounts() {
         shift: 'afternoon' as const,
       },
     },
+    shipper: {
+      email: shipperEmail,
+      password: shipperPassword,
+      user: {
+        id: 'shp-01',
+        email: shipperEmail || 'shipper@cacao.vn',
+        name: 'Anh Tuấn · Giao Lạnh Nội Thành',
+        role: 'shipper' as const,
+        title: 'Shipper Giao Bánh Giữ Lạnh Nội Bộ',
+      },
+    },
   };
 }
 
@@ -81,6 +95,21 @@ export function verifyPortalCredentials(
 
   const accounts = getServerAccounts();
 
+  const matchesAdmin =
+    accounts.adminConfigured &&
+    constantTimeEquals(email, accounts.admin.email) &&
+    constantTimeEquals(password, accounts.admin.password);
+
+  const matchesStaff =
+    accounts.staffConfigured &&
+    constantTimeEquals(email, accounts.staff.email) &&
+    constantTimeEquals(password, accounts.staff.password);
+
+  const matchesShipper =
+    accounts.shipperConfigured &&
+    constantTimeEquals(email, accounts.shipper.email) &&
+    constantTimeEquals(password, accounts.shipper.password);
+
   if (requiredRole === 'admin') {
     if (!accounts.adminConfigured) {
       return {
@@ -88,40 +117,34 @@ export function verifyPortalCredentials(
         error: 'Chưa cấu hình biến môi trường ADMIN_EMAIL / ADMIN_PASSWORD trên Vercel.',
       };
     }
-    if (
-      constantTimeEquals(email, accounts.admin.email) &&
-      constantTimeEquals(password, accounts.admin.password)
-    ) {
-      return { ok: true, user: accounts.admin.user };
-    }
+    if (matchesAdmin) return { ok: true, user: accounts.admin.user };
     return { ok: false, error: 'Sai tài khoản hoặc mật khẩu Quản Trị Viên.' };
   }
 
-  // Staff portal accepts staff credentials or admin credentials
-  if (
-    accounts.staffConfigured &&
-    constantTimeEquals(email, accounts.staff.email) &&
-    constantTimeEquals(password, accounts.staff.password)
-  ) {
-    return { ok: true, user: accounts.staff.user };
+  if (requiredRole === 'staff') {
+    if (matchesStaff) return { ok: true, user: accounts.staff.user };
+    if (matchesAdmin) return { ok: true, user: accounts.admin.user };
+    if (!accounts.staffConfigured && !accounts.adminConfigured) {
+      return {
+        ok: false,
+        error: 'Chưa cấu hình biến môi trường STAFF_EMAIL / STAFF_PASSWORD trên Vercel.',
+      };
+    }
+    return { ok: false, error: 'Sai tài khoản hoặc mật khẩu Nhân Viên.' };
   }
 
-  if (
-    accounts.adminConfigured &&
-    constantTimeEquals(email, accounts.admin.email) &&
-    constantTimeEquals(password, accounts.admin.password)
-  ) {
-    return { ok: true, user: accounts.admin.user };
-  }
+  // Shipper portal accepts dedicated Shipper account, OR Staff (when store staff delivers), OR Admin
+  if (matchesShipper) return { ok: true, user: accounts.shipper.user };
+  if (matchesStaff) return { ok: true, user: accounts.staff.user };
+  if (matchesAdmin) return { ok: true, user: accounts.admin.user };
 
-  if (!accounts.staffConfigured && !accounts.adminConfigured) {
+  if (!accounts.shipperConfigured && !accounts.staffConfigured && !accounts.adminConfigured) {
     return {
       ok: false,
-      error: 'Chưa cấu hình biến môi trường STAFF_EMAIL / STAFF_PASSWORD trên Vercel.',
+      error: 'Chưa cấu hình biến môi trường SHIPPER_EMAIL / SHIPPER_PASSWORD trên Vercel.',
     };
   }
-
-  return { ok: false, error: 'Sai tài khoản hoặc mật khẩu Nhân Viên.' };
+  return { ok: false, error: 'Sai tài khoản hoặc mật khẩu Shipper / Nhân Viên.' };
 }
 
 function signPayload(encodedPayload: string): string {
@@ -192,7 +215,11 @@ export function readPortalSession(request: Request): ServerPortalUser | null {
     if (decoded.exp < Math.floor(Date.now() / 1000)) {
       return null;
     }
-    if (decoded.user.role !== 'admin' && decoded.user.role !== 'staff') {
+    if (
+      decoded.user.role !== 'admin' &&
+      decoded.user.role !== 'staff' &&
+      decoded.user.role !== 'shipper'
+    ) {
       return null;
     }
     return decoded.user;

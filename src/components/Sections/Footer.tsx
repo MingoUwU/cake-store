@@ -242,7 +242,18 @@ export function Footer() {
         {/* Lối vào kín đáo dành riêng cho Nội Bộ (Tách biệt hoàn toàn với trải nghiệm khách hàng) */}
         <div className="mt-5 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 border-t border-white/[0.06] pt-4 text-[10px] tracking-[0.14em] text-white/30 uppercase sm:justify-between">
           <span>Cổng Vận Hành Nội Bộ Tiệm Bánh CACAO</span>
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
+            <a
+              href="/shipper"
+              onClick={(e) => {
+                e.preventDefault();
+                navigate('/shipper');
+              }}
+              className="transition-colors hover:text-sky-300"
+            >
+              Cổng Shipper (/shipper)
+            </a>
+            <span className="text-white/15">·</span>
             <a
               href="/staff"
               onClick={(e) => {

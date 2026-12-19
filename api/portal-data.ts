@@ -35,6 +35,46 @@ export async function GET(request: Request): Promise<Response> {
 
   try {
     const isAdmin = session.role === 'admin';
+    const isShipperOnly = session.role === 'shipper';
+
+    // Shipper RBAC isolation: ONLY delivery orders + shop shipping origin (zero financials, zero menu/shift data!)
+    if (isShipperOnly) {
+      const [ordersRes, shippingRes] = await Promise.all([
+        supabase
+          .from('cacao_orders')
+          .select('*')
+          .eq('delivery_type', 'delivery')
+          .order('created_at', { ascending: false })
+          .limit(150),
+        supabase
+          .from('cacao_settings')
+          .select('key, value')
+          .eq('key', 'shipping')
+          .maybeSingle(),
+      ]);
+
+      const err = ordersRes.error ?? shippingRes.error;
+      if (err) {
+        console.error('[/api/portal-data GET] Shipper query error:', err.message);
+        return jsonResponse({
+          storageMode: 'local_fallback',
+          role: session.role,
+          warning: 'Không đọc được danh sách đơn giao từ Supabase.',
+        });
+      }
+
+      metric('portal.data_fetch_ms', Date.now() - start, {
+        role: session.role,
+        storage: 'supabase',
+      });
+
+      return jsonResponse({
+        storageMode: 'supabase',
+        role: session.role,
+        orders: (ordersRes.data ?? []).map((r) => mapOrderFromDb(r as Record<string, unknown>)),
+        shipping: shippingRes.data?.value ?? null,
+      });
+    }
 
     const sharedPromises = [
       supabase

@@ -1,17 +1,19 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 
-export type AppRoute = 'storefront' | 'admin' | 'staff';
+export type AppRoute = 'storefront' | 'admin' | 'staff' | 'shipper';
+export type AppPath = '/' | '/admin' | '/staff' | '/shipper';
 
 function parseRoute(pathname: string): AppRoute {
   const clean = pathname.replace(/\/+$/, '').toLowerCase();
   if (clean === '/admin' || clean.startsWith('/admin/')) return 'admin';
   if (clean === '/staff' || clean.startsWith('/staff/')) return 'staff';
+  if (clean === '/shipper' || clean.startsWith('/shipper/')) return 'shipper';
   return 'storefront';
 }
 
 interface RouteContextValue {
   route: AppRoute;
-  navigate: (path: '/' | '/admin' | '/staff') => void;
+  navigate: (path: AppPath) => void;
 }
 
 const RouteContext = createContext<RouteContextValue | null>(null);
@@ -30,7 +32,7 @@ export function RouteProvider({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener('popstate', onPop);
   }, []);
 
-  const navigate = useCallback((path: '/' | '/admin' | '/staff') => {
+  const navigate = useCallback((path: AppPath) => {
     if (typeof window !== 'undefined' && window.location.pathname !== path) {
       window.history.pushState({}, '', path);
     }

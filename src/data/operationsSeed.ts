@@ -1,6 +1,6 @@
 import type { CakeProduct } from './cakes';
 
-export type PortalRole = 'admin' | 'staff';
+export type PortalRole = 'admin' | 'staff' | 'shipper';
 export type ShiftId = 'morning' | 'afternoon' | 'evening';
 export type OrderStatus = 'pending' | 'baking' | 'shipping' | 'completed' | 'cancelled';
 export type OrderChannel = 'online' | 'zalo_hotline';

@@ -25,7 +25,8 @@ export async function POST(request: Request): Promise<Response> {
       password?: string;
     };
 
-    const role: ServerPortalRole = body.role === 'admin' ? 'admin' : 'staff';
+    const role: ServerPortalRole =
+      body.role === 'admin' ? 'admin' : body.role === 'shipper' ? 'shipper' : 'staff';
     const result = verifyPortalCredentials(role, body.email ?? '', body.password ?? '');
 
     if (!result.ok) {

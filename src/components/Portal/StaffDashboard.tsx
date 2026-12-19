@@ -459,11 +459,19 @@ export function StaffDashboard() {
             <p className="text-xs font-medium text-[#F7F3EC]">{portalUser?.name}</p>
             <p className="text-[10px] text-[#E6CFA3]">{portalUser?.title}</p>
           </div>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-3 gap-1.5">
+            <button
+              type="button"
+              onClick={() => navigate('/shipper')}
+              className="flex items-center justify-center gap-1 border border-sky-400/35 bg-sky-500/10 py-2 text-[10px] tracking-[0.1em] text-sky-200 uppercase transition-colors hover:bg-sky-500/25 cursor-pointer"
+            >
+              <Truck className="h-3.5 w-3.5" />
+              Shipper
+            </button>
             <button
               type="button"
               onClick={() => navigate('/admin')}
-              className="flex items-center justify-center gap-1.5 border border-white/12 bg-white/[0.03] py-2 text-[10px] tracking-[0.12em] text-white/80 uppercase transition-colors hover:border-[#C8A464] hover:text-[#E6CFA3] cursor-pointer"
+              className="flex items-center justify-center gap-1 border border-white/12 bg-white/[0.03] py-2 text-[10px] tracking-[0.1em] text-white/80 uppercase transition-colors hover:border-[#C8A464] hover:text-[#E6CFA3] cursor-pointer"
             >
               <ShieldCheck className="h-3.5 w-3.5" />
               Admin
@@ -471,10 +479,10 @@ export function StaffDashboard() {
             <button
               type="button"
               onClick={() => navigate('/')}
-              className="flex items-center justify-center gap-1.5 border border-white/12 bg-white/[0.03] py-2 text-[10px] tracking-[0.12em] text-white/80 uppercase transition-colors hover:border-[#C8A464] hover:text-[#E6CFA3] cursor-pointer"
+              className="flex items-center justify-center gap-1 border border-white/12 bg-white/[0.03] py-2 text-[10px] tracking-[0.1em] text-white/80 uppercase transition-colors hover:border-[#C8A464] hover:text-[#E6CFA3] cursor-pointer"
             >
               <ExternalLink className="h-3.5 w-3.5" />
-              Web Khách
+              Web
             </button>
           </div>
           <button
@@ -542,7 +550,14 @@ export function StaffDashboard() {
               </div>
             </div>
             <div className="space-y-2 border-t border-white/10 pt-4">
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-3 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => navigate('/shipper')}
+                  className="border border-sky-400/35 bg-sky-500/12 py-2 text-[10px] uppercase text-sky-200"
+                >
+                  Shipper
+                </button>
                 <button
                   type="button"
                   onClick={() => navigate('/admin')}
@@ -555,7 +570,7 @@ export function StaffDashboard() {
                   onClick={() => navigate('/')}
                   className="border border-white/15 py-2 text-[10px] uppercase text-white/80"
                 >
-                  Web Khách
+                  Web
                 </button>
               </div>
               <button

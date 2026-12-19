@@ -289,6 +289,11 @@ interface OperationsContextValue {
   shiftHandovers: ShiftHandover[];
   recordShiftHandover: (entry: Omit<ShiftHandover, 'id' | 'closedAt'>) => void;
 
+  // Shipper Delivery Actions (RBAC-scoped for Shipper / Staff / Admin)
+  shipperClaimOrder: (orderId: string, shipperName: string) => void;
+  shipperCompleteOrder: (orderId: string, shipperName: string, completionNote?: string) => void;
+  shipperUpdateNote: (orderId: string, note: string) => void;
+
   resetDemoData: () => void;
 }
 
@@ -1202,6 +1207,74 @@ export function OperationsProvider({ children }: { children: React.ReactNode }) 
     [sendPortalAction]
   );
 
+  const shipperClaimOrder = useCallback(
+    (orderId: string, shipperName: string) => {
+      const now = new Date();
+      const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      const target = stateRef.current.orders.find((o) => o.id === orderId);
+      const nextNote = target?.note
+        ? `${target.note} · [${timeStr} ${shipperName} đã nhận bánh đi giao]`
+        : `[${timeStr} ${shipperName} đã nhận bánh đi giao]`;
+
+      setState((prev) => ({
+        ...prev,
+        orders: prev.orders.map((o) =>
+          o.id === orderId
+            ? { ...o, status: 'shipping', assignedShipper: shipperName, note: nextNote }
+            : o
+        ),
+      }));
+      void sendPortalAction('shipper_claim_order', { orderId, shipperName, note: nextNote });
+    },
+    [sendPortalAction]
+  );
+
+  const shipperCompleteOrder = useCallback(
+    (orderId: string, shipperName: string, completionNote?: string) => {
+      const now = new Date();
+      const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      const target = stateRef.current.orders.find((o) => o.id === orderId);
+      const suffix = completionNote?.trim()
+        ? `[${timeStr} Đã giao xong · ${completionNote.trim()}]`
+        : `[${timeStr} Đã giao tận tay khách · ${shipperName}]`;
+      const nextNote = target?.note ? `${target.note} · ${suffix}` : suffix;
+
+      setState((prev) => ({
+        ...prev,
+        orders: prev.orders.map((o) =>
+          o.id === orderId
+            ? {
+                ...o,
+                status: 'completed',
+                paid: true,
+                assignedShipper: o.assignedShipper || shipperName,
+                note: nextNote,
+              }
+            : o
+        ),
+      }));
+      void sendPortalAction('shipper_complete_order', { orderId, shipperName, note: nextNote });
+    },
+    [sendPortalAction]
+  );
+
+  const shipperUpdateNote = useCallback(
+    (orderId: string, note: string) => {
+      const now = new Date();
+      const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      const target = stateRef.current.orders.find((o) => o.id === orderId);
+      const stamped = `[${timeStr} Shipper] ${note.trim()}`;
+      const nextNote = target?.note ? `${target.note} · ${stamped}` : stamped;
+
+      setState((prev) => ({
+        ...prev,
+        orders: prev.orders.map((o) => (o.id === orderId ? { ...o, note: nextNote } : o)),
+      }));
+      void sendPortalAction('shipper_report_issue', { orderId, note: nextNote });
+    },
+    [sendPortalAction]
+  );
+
   const resetDemoData = useCallback(() => {
     if (storageModeRef.current === 'supabase') {
       void refreshPortalData();
@@ -1269,6 +1342,9 @@ export function OperationsProvider({ children }: { children: React.ReactNode }) 
       toggleMaintenanceLogStatus,
       shiftHandovers: state.shiftHandovers,
       recordShiftHandover,
+      shipperClaimOrder,
+      shipperCompleteOrder,
+      shipperUpdateNote,
       resetDemoData,
     }),
     [
@@ -1316,6 +1392,9 @@ export function OperationsProvider({ children }: { children: React.ReactNode }) 
       addMaintenanceLog,
       toggleMaintenanceLogStatus,
       recordShiftHandover,
+      shipperClaimOrder,
+      shipperCompleteOrder,
+      shipperUpdateNote,
       resetDemoData,
     ]
   );

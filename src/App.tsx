@@ -28,9 +28,10 @@ import { PortalLoginGate } from './components/Portal/PortalLoginGate';
 import { MaintenanceScreen } from './components/Portal/MaintenanceScreen';
 import { LegacySessionBanner } from './components/Portal/LegacySessionBanner';
 
-// Lazy-loaded internal dashboards so public visitors download 0 bytes of admin/staff bundles
+// Lazy-loaded internal dashboards so public visitors download 0 bytes of admin/staff/shipper bundles
 const AdminDashboard = lazy(() => import('./components/Portal/AdminDashboard'));
 const StaffDashboard = lazy(() => import('./components/Portal/StaffDashboard'));
+const ShipperDashboard = lazy(() => import('./components/Portal/ShipperDashboard'));
 
 function PortalLoadingFallback() {
   return (
@@ -121,12 +122,24 @@ function AppRouterShell() {
 
   if (route === 'staff') {
     if (authChecking) return <PortalLoadingFallback />;
-    if (!portalUser) {
+    if (!portalUser || (portalUser.role !== 'staff' && portalUser.role !== 'admin')) {
       return <PortalLoginGate requiredRole="staff" />;
     }
     return (
       <Suspense fallback={<PortalLoadingFallback />}>
         <StaffDashboard />
+      </Suspense>
+    );
+  }
+
+  if (route === 'shipper') {
+    if (authChecking) return <PortalLoadingFallback />;
+    if (!portalUser) {
+      return <PortalLoginGate requiredRole="shipper" />;
+    }
+    return (
+      <Suspense fallback={<PortalLoadingFallback />}>
+        <ShipperDashboard />
       </Suspense>
     );
   }
